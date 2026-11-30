@@ -1,0 +1,16 @@
+.table {
+  overflow-x: auto;
+  margin-block: 1rem;
+}
+
+.table table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.table th,
+.table td {
+  padding: 0.65rem;
+  border-bottom: 1px solid currentColor;
+  text-align: left;
+}
