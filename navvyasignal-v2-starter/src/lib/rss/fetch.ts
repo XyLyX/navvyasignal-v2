@@ -11,7 +11,9 @@ const XML_TYPE = /(^|[/+])xml(\s*;|$)|^application\/(rss|atom)\+xml/i;
 /** Fetch one allowlisted feed as text. Every redirect hop must stay https on the source's allowed hosts. */
 export async function fetchFeedText(source: FeedSource, opts: FetchOptions = {}): Promise<string> {
   const { timeoutMs = 10_000, maxBytes = 1_000_000, maxRedirects = 3, fetchImpl = fetch } = opts;
-  const deadline = AbortSignal.timeout(timeoutMs);
+  const controller = new AbortController();
+  const deadline = controller.signal;
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   let url = source.feedUrl;
   try {
     for (let hop = 0; ; hop++) {
@@ -39,6 +41,8 @@ export async function fetchFeedText(source: FeedSource, opts: FetchOptions = {})
     if (e instanceof FeedFetchError) throw e;
     if (deadline.aborted || (e instanceof Error && (e.name === 'TimeoutError' || e.name === 'AbortError'))) throw new FeedFetchError('timeout', `Timed out after ${timeoutMs}ms`);
     throw new FeedFetchError('network', e instanceof Error ? e.message : 'Network error');
+  } finally {
+    clearTimeout(timer);
   }
 }
 
