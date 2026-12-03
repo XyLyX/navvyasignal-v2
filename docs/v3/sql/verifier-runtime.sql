@@ -1,0 +1,1 @@
+create role navvyasignal_v3_verify_runtime login password null nosuperuser nocreatedb nocreaterole noinherit nobypassrls connection limit 2; grant navvyasignal_v3_verifier to navvyasignal_v3_verify_runtime with inherit false, set true;
