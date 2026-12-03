@@ -1,3 +1,4 @@
+import { readV3Snapshot } from './v3Snapshot';
 // Independent, read-only V2 adapter. Never writes to Notion or touches Framer sync flags.
 export type Story = {
  id: string; title: string; brief: string; body: string; category: string; contentType: string;
@@ -112,6 +113,10 @@ export async function getStories(depsIn: NotionDeps = {}):Promise<Story[]> {
   if (!data.next_cursor) throw new Error('V2 Notion read aborted: has_more without next_cursor (would truncate results).');
   if (seenCursors.has(data.next_cursor)) throw new Error('V2 Notion read aborted: pagination cursor repeated.');
   seenCursors.add(data.next_cursor); cursor = data.next_cursor;
+ }
+ for (const story of readV3Snapshot(deps.env)) {
+  if (byId.has(story.id)) throw new Error('V3/legacy story collision');
+  byId.set(story.id,story);
  }
  return [...byId.values()].sort((a,b)=>b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id));
 }
