@@ -1,0 +1,29 @@
+name: V3 shadow verification
+on:
+  workflow_dispatch:
+  push:
+    branches: [architecture/v3-supabase-cutover]
+    paths:
+      - '.github/workflows/v3-shadow-verify.yml'
+      - 'v3_core/shadow_verify.py'
+      - 'v3_core/verify_contract.py'
+permissions:
+  contents: read
+concurrency:
+  group: v3-shadow-verify
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install 'psycopg[binary]>=3.2,<4'
+      - run: python -m v3_core.shadow_verify
+        env:
+          DATABASE_URL: ${{ secrets.V3_VERIFIER_DATABASE_URL }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-2.5-flash' }}
