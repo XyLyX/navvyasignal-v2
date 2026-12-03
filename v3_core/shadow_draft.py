@@ -27,7 +27,14 @@ def main():
         }).encode(),headers={"content-type":"application/json","x-api-key":os.environ["ANTHROPIC_API_KEY"],"anthropic-version":"2023-06-01"})
         with urllib.request.urlopen(request,timeout=90) as response:
             result=json.load(response)
-        payload=validate_draft(json.loads("".join(x["text"] for x in result["content"] if x["type"]=="text")),[evidence])
+        raw="".join(x["text"] for x in result["content"] if x["type"]=="text").strip()
+        if result.get("stop_reason")!="end_turn":
+            raise ValueError("Incomplete model response")
+        if raw.startswith("```json\n") and raw.endswith("```"):
+            raw=raw[len("```json\n"):-3].strip()
+        elif raw.startswith("```\n") and raw.endswith("```"):
+            raw=raw[4:-3].strip()
+        payload=validate_draft(json.loads(raw),[evidence])
         item=SourceItem(str(sid),"official",headline,url,discovered.isoformat(),published.isoformat() if published else None)
         with conn.transaction():
             conn.execute("set local role navvyasignal_v3_ingest")
