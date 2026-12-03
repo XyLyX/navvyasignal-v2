@@ -1,0 +1,10 @@
+create role navvyasignal_v3_verifier nologin nosuperuser nocreatedb nocreaterole noinherit nobypassrls;
+grant usage on schema editorial_v3 to navvyasignal_v3_verifier;
+grant select on editorial_v3.stories,editorial_v3.sources,editorial_v3.revisions,editorial_v3.exclusions,editorial_v3.assessments to navvyasignal_v3_verifier;
+grant insert on editorial_v3.assessments to navvyasignal_v3_verifier;
+create policy verifier_story_read on editorial_v3.stories for select to navvyasignal_v3_verifier using(true);
+create policy verifier_source_read on editorial_v3.sources for select to navvyasignal_v3_verifier using(true);
+create policy verifier_revision_read on editorial_v3.revisions for select to navvyasignal_v3_verifier using(true);
+create policy verifier_exclusion_read on editorial_v3.exclusions for select to navvyasignal_v3_verifier using(true);
+create policy verifier_assessment_read on editorial_v3.assessments for select to navvyasignal_v3_verifier using(true);
+create policy verifier_assessment_insert on editorial_v3.assessments for insert to navvyasignal_v3_verifier with check(decision in ('manual_review','rejected') and actor=current_user);
