@@ -1,0 +1,40 @@
+name: V3 integrated private editorial cycle
+on:
+  push:
+    branches: [architecture/v3-supabase-cutover]
+    paths: ['.github/workflows/v3-shadow-cycle.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: v3-integrated-shadow
+  cancel-in-progress: false
+jobs:
+  cycle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install 'psycopg[binary]==3.2.10'
+      - run: python -m v3_core.discovery
+        env:
+          DATABASE_URL: ${{ secrets.V3_EDITORIAL_DATABASE_URL }}
+      - run: python -m v3_core.shadow_draft
+        env:
+          DATABASE_URL: ${{ secrets.V3_EDITORIAL_DATABASE_URL }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          CLAUDE_MODEL: ${{ vars.CLAUDE_MODEL || 'claude-sonnet-4-6' }}
+      - run: python -m v3_core.shadow_verify
+        env:
+          DATABASE_URL: ${{ secrets.V3_VERIFIER_DATABASE_URL }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-2.5-flash' }}
+      - run: python -m v3_core.export_approved /tmp/snapshot.json
+        env:
+          V3_EXPORT_DATABASE_URL: ${{ secrets.V3_VERIFIER_DATABASE_URL }}
+      - run: |
+          cd /tmp
+          printf '%s  snapshot.json\n' "$(cat snapshot.sha256)" | sha256sum -c -
