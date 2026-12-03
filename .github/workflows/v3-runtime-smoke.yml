@@ -11,16 +11,21 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - run: pip install 'psycopg[binary]>=3.2,<4'
+      - name: Run recovered core tests
+        run: python -m unittest discover -s tests -p 'test_v3*.py'
       - name: Verify restricted connection
         env:
           DATABASE_URL: ${{ secrets.V3_EDITORIAL_DATABASE_URL }}
         run: |
           python - <<'PY'
           import os, psycopg, uuid
+          from v3_core.scout import SourceItem
+          from v3_core.storage import ingest_candidate
           from hashlib import sha256
           try:
               with psycopg.connect(os.environ["DATABASE_URL"], sslmode="require", connect_timeout=15) as conn:
@@ -38,6 +43,12 @@ jobs:
                       sid = cur.fetchone()[0]
                       cur.execute("insert into editorial_v3.sources(story_id,canonical_url,source_group) values (%s,'https://example.invalid/test','example.invalid')",(sid,))
                       cur.execute("insert into editorial_v3.revisions(story_id,version,body,content_hash) values (%s,1,'fixture',%s)",(sid,key))
+                  item = SourceItem(key, "Fixture", "Private adapter fixture "+key, "https://example.invalid/"+key, "2026-12-03T00:00:00+00:00")
+                  sid, candidate = ingest_candidate(conn, [item], "europe", {"business"}, "Private fixture")
+                  assert candidate.status == "manual_review"
+                  sid2, _ = ingest_candidate(conn, [item], "europe", {"business"}, "Private fixture")
+                  assert sid == sid2
+                  print("Adapter idempotency passed", flush=True)
                   conn.rollback()
               print("Restricted runtime connection and rollback passed")
           except Exception as exc:
