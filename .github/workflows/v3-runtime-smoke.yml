@@ -25,11 +25,14 @@ jobs:
           try:
               with psycopg.connect(os.environ["DATABASE_URL"], sslmode="require", connect_timeout=15) as conn:
                   with conn.cursor() as cur:
+                      print('Connected', flush=True)
                       cur.execute("select session_user")
                       assert cur.fetchone()[0] == "navvyasignal_v3_runtime"
                       cur.execute("set local role navvyasignal_v3_ingest")
-                      cur.execute("select current_user, has_table_privilege(current_user,'editorial_v3.assessments','INSERT'), has_table_privilege(current_user,'publication_shadow.outbox','INSERT')")
+                      print("Role assumed", flush=True)
+                      cur.execute("select current_user, has_table_privilege(current_user,'editorial_v3.assessments','INSERT'), has_table_privilege(current_user,(select c.oid from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='publication_shadow' and c.relname='outbox'),'INSERT')")
                       assert cur.fetchone() == ("navvyasignal_v3_ingest",False,False)
+                      print('Privilege checks passed', flush=True)
                       key = sha256(uuid.uuid4().bytes).hexdigest()
                       cur.execute("insert into editorial_v3.stories(event_fingerprint,headline,region) values (%s,'Private rollback fixture','europe') returning id",(key,))
                       sid = cur.fetchone()[0]
