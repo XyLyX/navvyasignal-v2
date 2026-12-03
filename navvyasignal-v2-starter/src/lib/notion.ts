@@ -78,7 +78,7 @@ function resolveDeps(deps: NotionDeps = {}): Required<NotionDeps> {
 export async function getStories(depsIn: NotionDeps = {}):Promise<Story[]> {
  const deps = resolveDeps(depsIn);
  const creds = credentials(deps.env);
- if (creds === 'fixture') return [{ ...CI_FIXTURE }];
+ if (creds === 'fixture') return [{ ...CI_FIXTURE }, ...readV3Snapshot(deps.env)];
  if (creds === 'dev-empty') return [];
  const byId = new Map<string, Story>();
  const seenCursors = new Set<string>();
