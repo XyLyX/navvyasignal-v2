@@ -1,0 +1,1 @@
+create role navvyasignal_v3_runtime login password null nosuperuser nocreatedb nocreaterole noinherit nobypassrls connection limit 3; grant navvyasignal_v3_ingest to navvyasignal_v3_runtime with inherit false, set true;
