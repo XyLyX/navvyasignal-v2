@@ -1,4 +1,4 @@
-import { readV3Snapshot } from './v3Snapshot';
+import { readV3Snapshot } from './v3Snapshot.ts';
 // Independent, read-only V2 adapter. Never writes to Notion or touches Framer sync flags.
 export type Story = {
  id: string; title: string; brief: string; body: string; category: string; contentType: string;
