@@ -1,5 +1,5 @@
 """Read private draft and verify each claim; no automatic approval."""
-import os,json,urllib.request
+import os,json,urllib.request,urllib.error
 import psycopg
 from .source_evidence import fetch_evidence
 from .verify_contract import assess
@@ -38,8 +38,27 @@ def main():
           "contents":[{"parts":[{"text":prompt}]}],
           "generationConfig":{"responseMimeType":"application/json","maxOutputTokens":4096}
         }).encode(),headers={"Content-Type":"application/json","x-goog-api-key":os.environ["GEMINI_API_KEY"]})
-        with urllib.request.urlopen(request,timeout=90) as response:
-            result=json.load(response)
+        try:
+            with urllib.request.urlopen(request,timeout=90) as response:
+                result=json.load(response)
+        except urllib.error.HTTPError as exc:
+            if exc.code!=404:
+                raise
+            alternatives=[m for m in ("gemini-3-flash-preview","gemini-2.5-pro","gemini-3-pro-preview") if m in available and m!=model]
+            if not alternatives:
+                raise
+            for alternate in alternatives:
+                print("Trying listed verification fallback:",alternate,flush=True)
+                retry=urllib.request.Request("https://generativelanguage.googleapis.com/v1beta/models/"+alternate+":generateContent",data=request.data,headers={"Content-Type":"application/json","x-goog-api-key":os.environ["GEMINI_API_KEY"]})
+                try:
+                    with urllib.request.urlopen(retry,timeout=90) as response:
+                        result=json.load(response)
+                    break
+                except urllib.error.HTTPError as retry_error:
+                    if retry_error.code!=404:
+                        raise
+            else:
+                raise ValueError("Listed Gemini models unavailable for generation")
         candidate=result["candidates"][0]
         if candidate.get("finishReason")!="STOP":
             raise ValueError("Incomplete verification")
