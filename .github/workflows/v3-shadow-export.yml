@@ -1,0 +1,24 @@
+name: V3 private snapshot export
+on:
+  push:
+    branches: [architecture/v3-supabase-cutover]
+    paths: ['v3_core/export_approved.py', '.github/workflows/v3-shadow-export.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install 'psycopg[binary]==3.2.10'
+      - run: python -m v3_core.export_approved /tmp/snapshot.json
+        env:
+          V3_EXPORT_DATABASE_URL: ${{ secrets.V3_VERIFIER_DATABASE_URL }}
+      - run: |
+          cd /tmp
+          printf '%s  snapshot.json\n' "$(cat snapshot.sha256)" | sha256sum -c -
