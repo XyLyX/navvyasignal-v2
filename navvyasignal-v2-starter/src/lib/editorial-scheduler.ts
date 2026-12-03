@@ -24,6 +24,13 @@ export function dueJobs(now: Date, startAt: string) {
         workflow:slot.runType==='editorial_formats'?'v2-editorial-formats.yml':slot.runType==='daily_release'?'v2-daily-release.yml':slot.runType==='compile_send'?'v2-daily-send.yml':'v2-editorial-pipeline.yml',dueAt:due.toISOString()});
     }
   }
+  // Refresh is idempotent and does not regenerate research. Use the current half-hour bucket
+  // throughout its window, so a missed five-minute tick does not lose the refresh.
+  const due = new Date(Math.floor(now.getTime()/1800000)*1800000);
+  if (due.getTime() >= start) {
+    const editionDate = new Date(due.getTime()+4*3600000).toISOString().slice(0,10);
+    jobs.unshift({key:policy.version+'/approved-refresh/'+due.toISOString(),runType:'approved_refresh',editionDate,workflow:'v2-notion-refresh.yml',dueAt:due.toISOString()});
+  }
   return jobs;
 }
 export async function dispatchOnce(job: ReturnType<typeof dueJobs>[number], token:string,
@@ -33,7 +40,7 @@ export async function dispatchOnce(job: ReturnType<typeof dueJobs>[number], toke
   if (!claim.modified) return 'duplicate';
   // Verify persistence before a paid run; storage failures must not silently lose the lock.
   if (!await store.get(job.key)) throw new Error('Scheduler claim could not be verified');
-  const inputs = job.runType==='probe' ? {} : ['daily_release','compile_send','editorial_formats'].includes(job.runType) ? {dry_run:'false',edition_date:job.editionDate} :
+  const inputs = job.runType==='probe' ? {} : job.runType==='approved_refresh' ? {dry_run:'false'} : ['daily_release','compile_send','editorial_formats'].includes(job.runType) ? {dry_run:'false',edition_date:job.editionDate} :
     {run_type:job.runType,dry_run:'false',edition_date:job.editionDate,schedule_key:job.key};
   try {
     const response = await fetcher('https://api.github.com/repos/XyLyX/navvyasignal-v2/actions/workflows/'+job.workflow+'/dispatches',{
