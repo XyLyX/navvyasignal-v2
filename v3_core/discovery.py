@@ -7,6 +7,8 @@ from .scout import ingest_rss, MAX_FEED_BYTES
 from .storage import ingest_candidate
 
 FEEDS = (
+    ("Reserve Bank of India", "https://www.rbi.org.in/pressreleases_rss.xml", "india_subcontinent", "markets_capital", frozenset({"www.rbi.org.in","rbi.org.in"})),
+    ("Emirates News Agency", "https://www.wam.ae/en/rss", "uae_middle_east", "business", frozenset({"www.wam.ae","wam.ae"})),
     ("European Central Bank", "https://www.ecb.europa.eu/rss/press.html", "europe", "markets_capital", frozenset({"www.ecb.europa.eu","ecb.europa.eu"})),
     ("Federal Reserve", "https://www.federalreserve.gov/feeds/press_all.xml", "north_america", "markets_capital", frozenset({"www.federalreserve.gov","federalreserve.gov"})),
 )
