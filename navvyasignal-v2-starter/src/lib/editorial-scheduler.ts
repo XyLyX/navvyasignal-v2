@@ -29,7 +29,7 @@ export function dueJobs(now: Date, startAt: string) {
   const due = new Date(Math.floor(now.getTime()/1800000)*1800000);
   if (due.getTime() >= start) {
     const editionDate = new Date(due.getTime()+4*3600000).toISOString().slice(0,10);
-    jobs.unshift({key:policy.version+'/approved-refresh/'+due.toISOString(),runType:'approved_refresh',editionDate,workflow:'v2-notion-refresh.yml',dueAt:due.toISOString()});
+    jobs.push({key:policy.version+'/approved-refresh/'+due.toISOString(),runType:'approved_refresh',editionDate,workflow:'v2-notion-refresh.yml',dueAt:due.toISOString()});
   }
   return jobs;
 }
