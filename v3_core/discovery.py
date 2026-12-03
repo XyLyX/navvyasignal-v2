@@ -20,23 +20,31 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 def main():
     opener = urllib.request.build_opener(NoRedirect())
     total = 0
+    failures = 0
     with psycopg.connect(os.environ["DATABASE_URL"], sslmode="require", connect_timeout=15) as conn:
         for publisher, url, region, theme, hosts in FEEDS:
-            request = urllib.request.Request(url, headers={"User-Agent":"NavvyaSignal shadow discovery/3.0"})
-            with opener.open(request, timeout=20) as response:
-                if urlsplit(response.geturl()).hostname not in hosts:
-                    raise ValueError("Unexpected feed host")
-                items = ingest_rss(response.read(MAX_FEED_BYTES+1), publisher, hosts)
-            with conn.transaction():
-                conn.execute("set local role navvyasignal_v3_ingest")
-                for item in items[:5]:
-                    _, candidate = ingest_candidate(conn, [item], region, {theme})
-                    assert candidate.status == "manual_review"
-                    total += 1
-            print(publisher, "candidates processed:", min(len(items),5))
+            try:
+                request = urllib.request.Request(url, headers={"User-Agent":"NavvyaSignal shadow discovery/3.0"})
+                with opener.open(request, timeout=20) as response:
+                    if urlsplit(response.geturl()).hostname not in hosts:
+                        raise ValueError("Unexpected feed host")
+                    items = ingest_rss(response.read(MAX_FEED_BYTES+1), publisher, hosts)
+                with conn.transaction():
+                    conn.execute("set local role navvyasignal_v3_ingest")
+                    for item in items[:5]:
+                        _, candidate = ingest_candidate(conn, [item], region, {theme})
+                        assert candidate.status == "manual_review"
+                        total += 1
+                print(publisher, "candidates processed:", min(len(items),5))
+            except Exception as exc:
+                print(publisher, 'source failed:', type(exc).__name__, getattr(exc, 'code', None), getattr(exc, 'sqlstate', None), flush=True)
+                failures += 1
+                continue
     if not total:
         raise RuntimeError("No candidates discovered")
     print("Shadow candidates processed:", total)
+    if failures:
+        raise RuntimeError("Partial discovery: source failures require attention")
 
 if __name__ == "__main__":
     try:
