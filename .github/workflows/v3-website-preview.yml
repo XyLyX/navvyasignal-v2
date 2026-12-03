@@ -25,3 +25,12 @@ jobs:
       - run: npm run build
         env:
           V2_CI_STATIC_FIXTURE: '1'
+      - name: Build with synthetic V3 snapshot
+        env:
+          V2_CI_STATIC_FIXTURE: '1'
+          V3_SNAPSHOT_ENABLED: '1'
+        run: |
+          export V3_PUBLIC_SNAPSHOT='{"schema":"v3-preview-1","entries":[{"slug":"signal-00000000-0000-4000-8000-000000000001","headline":"V3 synthetic test only","region":"europe","approved_at":"2026-12-03T00:00:00Z","claims":[{"text":"Synthetic fixture claim","sources":["https://example.org"]}]}]}'
+          export V3_PUBLIC_SNAPSHOT_HASH="$(printf %s "$V3_PUBLIC_SNAPSHOT" | sha256sum | cut -d' ' -f1)"
+          npm run build
+          test -n "$(find out/signals -path '*signal-00000000-0000-4000-8000-000000000001*' -name '*.html' -print -quit)"
