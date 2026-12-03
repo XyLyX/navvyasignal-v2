@@ -1,0 +1,43 @@
+name: V3 restricted runtime smoke
+on:
+  push:
+    branches: [architecture/v3-supabase-cutover]
+    paths: [.github/workflows/v3-runtime-smoke.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install 'psycopg[binary]>=3.2,<4'
+      - name: Verify restricted connection
+        env:
+          DATABASE_URL: ${{ secrets.V3_EDITORIAL_DATABASE_URL }}
+        run: |
+          python - <<'PY'
+          import os, psycopg, uuid
+          from hashlib import sha256
+          try:
+              with psycopg.connect(os.environ["DATABASE_URL"], sslmode="require", connect_timeout=15) as conn:
+                  with conn.cursor() as cur:
+                      cur.execute("select session_user")
+                      assert cur.fetchone()[0] == "navvyasignal_v3_runtime"
+                      cur.execute("set local role navvyasignal_v3_ingest")
+                      cur.execute("select current_user, has_table_privilege(current_user,'editorial_v3.assessments','INSERT'), has_table_privilege(current_user,'publication_shadow.outbox','INSERT')")
+                      assert cur.fetchone() == ("navvyasignal_v3_ingest",False,False)
+                      key = sha256(uuid.uuid4().bytes).hexdigest()
+                      cur.execute("insert into editorial_v3.stories(event_fingerprint,headline,region) values (%s,'Private rollback fixture','europe') returning id",(key,))
+                      sid = cur.fetchone()[0]
+                      cur.execute("insert into editorial_v3.sources(story_id,canonical_url,source_group) values (%s,'https://example.invalid/test','example.invalid')",(sid,))
+                      cur.execute("insert into editorial_v3.revisions(story_id,version,body,content_hash) values (%s,1,'fixture',%s)",(sid,key))
+                  conn.rollback()
+              print("Restricted runtime connection and rollback passed")
+          except Exception as exc:
+              print("Runtime smoke failed:",type(exc).__name__,getattr(exc,"sqlstate",None))
+              raise SystemExit(1) from None
+          PY
