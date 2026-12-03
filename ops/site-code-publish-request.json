@@ -1,6 +1,6 @@
 {
   "action": "publish-site-code-only",
-  "production_commit": "57aa55385d8a6a486186b828a91a193894b37f09",
-  "requested_at": "2026-11-22T14:55:06.528Z",
-  "reason": "Keep Insights focused on Cross-Desk and surface fresh published reporting"
+  "production_commit": "e826fee6ac70d70e20abe69afc04c511aa300af1",
+  "requested_at": "2026-12-03T20:55:54.881Z",
+  "reason": "Deploy validated PR 64 approved-content half-hour scheduler; no research or held content release"
 }
