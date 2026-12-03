@@ -17,9 +17,20 @@ def main():
             rid,body=row
             urls=conn.execute("select distinct s.canonical_url from editorial_v3.sources s join editorial_v3.revisions r on r.story_id=s.story_id where r.id=%s",(rid,)).fetchall()
         draft=json.loads(body)
+        print("Fetching verification evidence",flush=True)
         evidence=[fetch_evidence(u[0]) for u in urls]
+        print("Evidence retrieved",flush=True)
         prompt=json.dumps({"draft":draft,"evidence":[{"url":e.url,"text":e.excerpt} for e in evidence]})
-        model=os.environ["GEMINI_MODEL"]
+        model=os.environ["GEMINI_MODEL"].removeprefix("models/")
+        headers={"x-goog-api-key":os.environ["GEMINI_API_KEY"]}
+        with urllib.request.urlopen(urllib.request.Request("https://generativelanguage.googleapis.com/v1beta/models?pageSize=100",headers=headers),timeout=30) as response:
+            available={m["name"].removeprefix("models/") for m in json.load(response)["models"] if "generateContent" in m.get("supportedGenerationMethods",[])}
+        if model not in available:
+            choices=[m for m in ("gemini-3-flash-preview","gemini-2.5-flash","gemini-2.5-pro") if m in available]
+            if not choices:
+                raise ValueError("No approved Gemini fallback available")
+            model=choices[0]
+        print("Verification model:",model,flush=True)
         if not model.replace("-","").replace(".","").isalnum():
             raise ValueError("Invalid model name")
         request=urllib.request.Request("https://generativelanguage.googleapis.com/v1beta/models/"+model+":generateContent",data=json.dumps({
