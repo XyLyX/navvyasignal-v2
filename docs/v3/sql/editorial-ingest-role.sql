@@ -1,0 +1,11 @@
+create role navvyasignal_v3_ingest nologin nosuperuser nocreatedb nocreaterole noinherit nobypassrls;
+grant usage on schema editorial_v3 to navvyasignal_v3_ingest;
+grant select,insert on editorial_v3.stories,editorial_v3.sources,editorial_v3.revisions to navvyasignal_v3_ingest;
+grant select on editorial_v3.exclusions to navvyasignal_v3_ingest;
+create policy ingest_story_read on editorial_v3.stories for select to navvyasignal_v3_ingest using (true);
+create policy ingest_story_insert on editorial_v3.stories for insert to navvyasignal_v3_ingest with check (not exists(select 1 from editorial_v3.exclusions e where e.event_fingerprint=stories.event_fingerprint));
+create policy ingest_source_read on editorial_v3.sources for select to navvyasignal_v3_ingest using (true);
+create policy ingest_source_insert on editorial_v3.sources for insert to navvyasignal_v3_ingest with check (exists(select 1 from editorial_v3.stories s where s.id=sources.story_id and not exists(select 1 from editorial_v3.exclusions e where e.event_fingerprint=s.event_fingerprint)));
+create policy ingest_revision_read on editorial_v3.revisions for select to navvyasignal_v3_ingest using (true);
+create policy ingest_revision_insert on editorial_v3.revisions for insert to navvyasignal_v3_ingest with check (exists(select 1 from editorial_v3.stories s where s.id=revisions.story_id and not exists(select 1 from editorial_v3.exclusions e where e.event_fingerprint=s.event_fingerprint)));
+create policy ingest_exclusion_read on editorial_v3.exclusions for select to navvyasignal_v3_ingest using (true);
