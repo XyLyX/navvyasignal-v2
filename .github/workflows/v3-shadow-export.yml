@@ -2,7 +2,7 @@ name: V3 private snapshot export
 on:
   push:
     branches: [architecture/v3-supabase-cutover]
-    paths: ['v3_core/export_approved.py', '.github/workflows/v3-shadow-export.yml']
+    paths: ['v3_core/export_approved.py', 'v3_core/prepare_release.py', '.github/workflows/v3-shadow-export.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -22,3 +22,6 @@ jobs:
       - run: |
           cd /tmp
           printf '%s  snapshot.json\n' "$(cat snapshot.sha256)" | sha256sum -c -
+
+      - name: Prepare approved-only release candidate
+        run: python -m v3_core.prepare_release /tmp/snapshot.json /tmp/v3-release/snapshot.json
