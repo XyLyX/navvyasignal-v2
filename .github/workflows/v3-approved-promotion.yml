@@ -192,7 +192,7 @@ jobs:
           for path in navvyasignal-v2-starter/public/v3-approved/snapshot.{json,sha256}; do
             if ! git ls-files --error-unmatch "$path" >/dev/null 2>&1; then rm -f -- "$path"; fi
           done
-          PYTHONPATH="$GITHUB_WORKSPACE/editorial" python -c 'import os; from pathlib import Path; from v3_core.promote_snapshot import promote; promote(Path("/tmp/v3-snapshot.json"),os.environ["PRODUCTION_HEAD"])'
+          PYTHONPATH="$GITHUB_WORKSPACE/editorial" python -c 'import os, sys; from pathlib import Path; sys.path.insert(0, os.path.join(os.environ["GITHUB_WORKSPACE"], "editorial")); from v3_core.promote_snapshot import promote; promote(Path("/tmp/v3-snapshot.json"),os.environ["PRODUCTION_HEAD"])'
           export TARGET_COMMIT=$(git rev-parse HEAD)
           cd ../editorial
           export PYTHONPATH="$GITHUB_WORKSPACE"
