@@ -15,6 +15,8 @@ FEEDS = (
      frozenset({"ec.europa.eu"}), r"^/eurostat/web/products-euro-indicators/w/\d+-\d{8}-[a-z]+/?$"),
     ("Federal Reserve", "https://www.federalreserve.gov/feeds/press_all.xml", "north_america", "markets_capital",
      frozenset({"www.federalreserve.gov", "federalreserve.gov"}), None),
+    ("U.S. Bureau of Economic Analysis", "https://apps.bea.gov/rss/rss.xml", "north_america", "markets_capital",
+     frozenset({"apps.bea.gov", "www.bea.gov", "bea.gov"}), None),
     ("U.S. Bureau of Labor Statistics", "https://www.bls.gov/feed/bls_latest.rss", "north_america", "markets_capital",
      frozenset({"www.bls.gov", "bls.gov"}), None),
     ("Press Information Bureau", "https://pib.gov.in/RssMain.aspx?ModId=6&Lang=1&Regid=1", "india_subcontinent", "business",
