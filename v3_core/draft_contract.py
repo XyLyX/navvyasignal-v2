@@ -17,10 +17,12 @@ def validate_draft(payload, evidence):
     claims = payload.get("claims")
     if not isinstance(headline,str) or not headline.strip() or not isinstance(claims,list) or not claims:
         raise ValueError("Missing headline or claims")
+    checked = []
     for claim in claims:
         if not isinstance(claim,dict) or not isinstance(claim.get("text"),str) or not claim["text"].strip():
             raise ValueError("Invalid claim")
         urls = claim.get("sources")
         if not isinstance(urls,list) or not urls or not all(isinstance(u,str) and canonical_url(u) in allowed for u in urls):
             raise ValueError("Claim lacks supplied source evidence")
-    return {"headline":headline,"claims":claims,"status":"manual_review"}
+        checked.append({"text":claim["text"].strip(), "sources":list(dict.fromkeys(canonical_url(u) for u in urls))})
+    return {"headline":headline.strip(),"claims":checked,"status":"manual_review"}
