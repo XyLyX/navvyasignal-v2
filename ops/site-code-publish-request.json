@@ -1,6 +1,6 @@
 {
   "action": "publish-site-code-only",
-  "production_commit": "29a7e9410f87e6bf2ef5e17534fb3974b574b7e6",
-  "requested_at": "2026-12-04T11:29:53.400557+00:00",
-  "reason": "Approved V3 snapshot promotion"
+  "production_commit": "1c0d074c59cc0a742bc6eb5d870a61ad7804c6ea",
+  "requested_at": "2026-12-04T11:31:33.792Z",
+  "reason": "Deploy approved snapshot and site-wide route corrections"
 }
