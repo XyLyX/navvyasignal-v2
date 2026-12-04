@@ -11,6 +11,7 @@ on:
         default: false
 permissions:
   contents: write
+  actions: write
 concurrency:
   group: v3-release-candidate
   cancel-in-progress: false
@@ -62,6 +63,7 @@ jobs:
           python -m v3_core.export_approved /tmp/recheck.json
           cmp /tmp/recheck.json /tmp/v3-release/snapshot.json
       - name: Promote approved snapshot
+        id: promote
         if: ${{ inputs.promote && steps.prepare.outputs.ready == 'true' }}
         working-directory: production
         run: |
@@ -71,4 +73,20 @@ jobs:
           for file in navvyasignal-v2-starter/public/v3-approved/snapshot.json navvyasignal-v2-starter/public/v3-approved/snapshot.sha256; do
             if ! git ls-files --error-unmatch "$file" >/dev/null 2>&1; then rm -f "$file"; fi
           done 
-          PYTHONPATH="$GITHUB_WORKSPACE" python -c 'from pathlib import Path; from v3_core.promote_snapshot import promote; import subprocess; print(promote(Path("/tmp/v3-release/snapshot.json"), __import__("os").environ["PRODUCTION_HEAD"]))'
+          RESULT=$(PYTHONPATH="$GITHUB_WORKSPACE" python -c 'from pathlib import Path; from v3_core.promote_snapshot import promote; import subprocess; print(promote(Path("/tmp/v3-release/snapshot.json"), __import__("os").environ["PRODUCTION_HEAD"]))')
+          if [[ "$RESULT" =~ ^[0-9a-f]{40}$ ]]; then echo "commit=$RESULT" >> "$GITHUB_OUTPUT"; elif [[ "$RESULT" != None ]]; then exit 1; fi
+      - name: Request fenced deployment
+        if: ${{ steps.promote.outputs.commit != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET_COMMIT: ${{ steps.promote.outputs.commit }}
+        run: |
+          git clone --branch main --single-branch "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git" /tmp/deploy-request
+          cd /tmp/deploy-request
+          git config user.name 'NavvyaSignal release bot'
+          git config user.email 'actions@users.noreply.github.com'
+          python -c 'import json,os,datetime; from pathlib import Path; Path("ops/site-code-publish-request.json").write_text(json.dumps(dict(action="publish-site-code-only",production_commit=os.environ["TARGET_COMMIT"],requested_at=datetime.datetime.now(datetime.timezone.utc).isoformat(),reason="Approved V3 snapshot promotion"),indent=2)+"\n")'
+          git add ops/site-code-publish-request.json
+          git commit -m 'Request fenced approved snapshot deployment'
+          git push origin HEAD:main
+          gh workflow run v2-site-code-publish.yml --repo "$GITHUB_REPOSITORY" --ref main
