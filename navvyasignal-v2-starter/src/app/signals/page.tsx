@@ -3,7 +3,7 @@ import { getStories } from '@/lib/notion';
 import ArchiveExplorer from '@/components/ArchiveExplorer';
 import { publishedStories } from '@/lib/v2Editorial';
 
-export const metadata: Metadata = { title: 'Signals' };
+export const metadata: Metadata = { title: 'Signals', alternates: { canonical: '/signals' } };
 
 export default async function Signals() {
   const stories = publishedStories(await getStories());

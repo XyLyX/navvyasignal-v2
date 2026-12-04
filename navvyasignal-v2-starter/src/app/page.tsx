@@ -1,3 +1,5 @@
+import type { Metadata } from 'next';
+export const metadata: Metadata = { alternates: { canonical: '/', types: { 'application/rss+xml': '/rss.xml' } } };
 import Link from 'next/link';
 import { desks } from '@/lib/desks';
 import { getStories, getEditorialAssessments } from '@/lib/notion';
