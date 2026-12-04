@@ -4,8 +4,13 @@ on:
     branches: [architecture/v3-supabase-cutover]
     paths: ['.github/workflows/v3-release-candidate.yml']
   workflow_dispatch:
+    inputs:
+      promote:
+        description: 'Promote validated approved snapshot to production branch (no deploy)'
+        type: boolean
+        default: false
 permissions:
-  contents: read
+  contents: write
 concurrency:
   group: v3-release-candidate
   cancel-in-progress: false
@@ -28,7 +33,7 @@ jobs:
           if test -f /tmp/v3-release/snapshot.json; then echo 'ready=true' >> "$GITHUB_OUTPUT"; fi
       - uses: actions/checkout@v4
         with:
-          ref: 990696bfc63c4580f92acbb40818d13bd21d2cdf
+          ref: release/v2-english
           path: production
       - uses: actions/setup-node@v4
         with:
@@ -46,3 +51,20 @@ jobs:
             cp /tmp/v3-release/snapshot.* public/v3-approved/
           fi
           npm run build
+      - name: Re-export and verify approval state before promotion
+        if: ${{ inputs.promote && steps.prepare.outputs.ready == 'true' }}
+        env:
+          V3_EXPORT_DATABASE_URL: ${{ secrets.V3_VERIFIER_DATABASE_URL }}
+        run: |
+          python -m v3_core.export_approved /tmp/recheck.json
+          cmp /tmp/recheck.json /tmp/v3-release/snapshot.json
+      - name: Promote approved snapshot
+        if: ${{ inputs.promote && steps.prepare.outputs.ready == 'true' }}
+        working-directory: production
+        run: |
+          git config user.name 'NavvyaSignal release bot'
+          git config user.email 'actions@users.noreply.github.com'
+          git restore --worktree --staged .
+          rm -f navvyasignal-v2-starter/public/v3-approved/snapshot.json navvyasignal-v2-starter/public/v3-approved/snapshot.sha256
+          git restore --worktree . 
+          PYTHONPATH="$GITHUB_WORKSPACE" python -c 'from pathlib import Path; from v3_core.promote_snapshot import promote; import subprocess; print(promote(Path("/tmp/v3-release/snapshot.json"), subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip()))'
