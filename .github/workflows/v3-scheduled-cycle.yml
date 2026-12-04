@@ -38,3 +38,11 @@ jobs:
       - run: python -m v3_core.export_approved /tmp/snapshot.json
         env:
           V3_EXPORT_DATABASE_URL: ${{ secrets.V3_VERIFIER_DATABASE_URL }}
+      - name: Generate approved LinkedIn drafts
+        run: python -m v3_core.linkedin_drafts /tmp/snapshot.json /tmp/linkedin-drafts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: approved-linkedin-drafts
+          path: /tmp/linkedin-drafts/
+          retention-days: 7
+          if-no-files-found: ignore
