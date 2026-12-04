@@ -1,10 +1,11 @@
 import { createHash } from 'node:crypto';
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { cwd } from 'node:process';
 import type { Story } from './notion';
 
 export function readV3Snapshot(env: Record<string,string|undefined> = process.env): Story[] {
-  const bundled = join(process.cwd(), 'public', 'v3-approved', 'snapshot.json');
+  const bundled = join(cwd(), 'public', 'v3-approved', 'snapshot.json');
   const useBundled = env.V3_SNAPSHOT_ENABLED === undefined && existsSync(bundled);
   if (env.V3_SNAPSHOT_ENABLED !== '1' && !useBundled) return [];
   const raw = useBundled ? readFileSync(bundled, 'utf8') : env.V3_PUBLIC_SNAPSHOT_FILE ? readFileSync(env.V3_PUBLIC_SNAPSHOT_FILE, 'utf8') : env.V3_PUBLIC_SNAPSHOT;
