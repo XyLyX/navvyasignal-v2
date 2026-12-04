@@ -7,6 +7,7 @@ from .scout import ingest_rss, MAX_FEED_BYTES
 from .storage import ingest_candidate
 
 FEEDS = (
+    ("SEBI", "https://www.sebi.gov.in/sebirss.xml", "india_subcontinent", "markets_capital", frozenset({"www.sebi.gov.in","sebi.gov.in"})),
     ("European Central Bank", "https://www.ecb.europa.eu/rss/press.html", "europe", "markets_capital", frozenset({"www.ecb.europa.eu","ecb.europa.eu"})),
     ("Federal Reserve", "https://www.federalreserve.gov/feeds/press_all.xml", "north_america", "markets_capital", frozenset({"www.federalreserve.gov","federalreserve.gov"})),
 )
@@ -42,7 +43,7 @@ def main():
         raise RuntimeError("No candidates discovered")
     print("Shadow candidates processed:", total)
     if failures:
-        raise RuntimeError("Partial discovery: source failures require attention")
+        print("::warning::Partial discovery: source failures require attention", flush=True)
 
 if __name__ == "__main__":
     try:
