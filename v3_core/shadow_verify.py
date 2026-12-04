@@ -16,7 +16,7 @@ def main():
                 join editorial_v3.stories s on s.id=r.story_id
                 where not editorial_v3.is_held(s.headline,r.body)
                 and not exists(select 1 from editorial_v3.assessments a where a.revision_id=r.id
-                    and (a.evidence ? 'publication_risk' or a.decision='rejected'
+                    and (a.evidence ? 'publication_risk' or a.decision in ('rejected','auto_eligible')
                          or not exists (select 1 from editorial_v3.sources u where u.story_id=s.id
                              and starts_with(u.canonical_url,'https://ec.europa.eu/eurostat/web/products-euro-indicators/w/')
                              and u.source_published_at between now()-interval '4 days' and now())))
