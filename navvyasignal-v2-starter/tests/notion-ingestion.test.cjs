@@ -5,7 +5,8 @@ const { load } = require('./helpers/loadTs.cjs');
 const mod = load('notion');
 const { getStories, getLongReadBlocks, MAX_NOTION_PAGES } = mod;
 
-const TOKEN_ENV = { NOTION_TOKEN: 'secret_x', NOTION_DATA_SOURCE_ID: 'ds-1', NODE_ENV: 'production' };
+// These cases isolate the Notion adapter from the bundled production V3 snapshot.
+const TOKEN_ENV = { V3_SNAPSHOT_ENABLED: '0', NOTION_TOKEN: 'secret_x', NOTION_DATA_SOURCE_ID: 'ds-1', NODE_ENV: 'production' };
 const noSleep = async () => {};
 const R = (status, body, headers = {}) => ({ ok: status >= 200 && status < 300, status, headers: { get: k => headers[k.toLowerCase()] ?? null }, json: async () => body });
 const page = (id, over = {}) => ({ id, created_time: over.created ?? '2026-09-26T08:00:00.000Z', properties: {
@@ -40,7 +41,7 @@ test('the error names what is missing', async () => {
 });
 
 test('credential-free CI fixture only under explicit CI flags', async () => {
-  const ci = await getStories({ env: { NODE_ENV: 'production', CI: 'true', V2_CI_STATIC_FIXTURE: '1', NOTION_TOKEN: '', NOTION_DATA_SOURCE_ID: '' } });
+  const ci = await getStories({ env: { NODE_ENV: 'production', CI: 'true', V2_CI_STATIC_FIXTURE: '1', V3_SNAPSHOT_ENABLED: '0', NOTION_TOKEN: '', NOTION_DATA_SOURCE_ID: '' } });
   assert.deepEqual(Array.from(ci, s => s.id), ['ci-static-fixture']);
   await assert.rejects(getStories({ env: { NODE_ENV: 'production', V2_CI_STATIC_FIXTURE: '1' } }), /V2 build refused/);   // flag alone is not enough
   await assert.rejects(getStories({ env: { NODE_ENV: 'production', CI: 'true' } }), /V2 build refused/);
