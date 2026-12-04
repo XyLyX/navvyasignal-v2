@@ -40,7 +40,7 @@ export async function dispatchOnce(job: ReturnType<typeof dueJobs>[number], toke
   if (!claim.modified) return 'duplicate';
   // Verify persistence before a paid run; storage failures must not silently lose the lock.
   if (!await store.get(job.key)) throw new Error('Scheduler claim could not be verified');
-  const inputs = job.runType==='probe' ? {} : job.runType==='approved_refresh' ? {dry_run:'false'} : ['daily_release','compile_send','editorial_formats'].includes(job.runType) ? {dry_run:'false',edition_date:job.editionDate} :
+  const inputs = (job.runType==='probe' || job.runType==='v3_cycle') ? {} : job.runType==='approved_refresh' ? {dry_run:'false'} : ['daily_release','compile_send','editorial_formats'].includes(job.runType) ? {dry_run:'false',edition_date:job.editionDate} :
     {run_type:job.runType,dry_run:'false',edition_date:job.editionDate,schedule_key:job.key};
   try {
     const response = await fetcher('https://api.github.com/repos/XyLyX/navvyasignal-v2/actions/workflows/'+job.workflow+'/dispatches',{
@@ -58,4 +58,24 @@ export async function dispatchOnce(job: ReturnType<typeof dueJobs>[number], toke
     // Keep the claim on ambiguous network failure. Automatic retries can duplicate paid research.
     throw error;
   }
+}
+
+
+export async function v3FallbackJob(now: Date, token: string,
+  store: {get:(key:string)=>Promise<unknown>}, fetcher:typeof fetch=fetch) {
+  const workflow = 'v3-approved-promotion.yml';
+  const hour = new Date(now); hour.setUTCMinutes(0,0,0);
+  const key = 'v3/editorial-cycle/' + hour.toISOString();
+  if (await store.get(key)) return null;
+  const params = new URLSearchParams({branch:'main',per_page:'12',
+    created:'>=' + new Date(now.getTime()-50*60000).toISOString()});
+  const response = await fetcher('https://api.github.com/repos/XyLyX/navvyasignal-v2/actions/workflows/'+workflow+'/runs?'+params,
+    {headers:{Authorization:'Bearer '+token,Accept:'application/vnd.github+json'},signal:AbortSignal.timeout(7500)});
+  if (!response.ok) throw new Error('V3 workflow status lookup failed: '+response.status);
+  const value = await response.json();
+  if (!Array.isArray(value.workflow_runs)) throw new Error('Invalid V3 workflow status response');
+  if (value.workflow_runs.some((run: {status?: string; conclusion?: string}) =>
+    run.status !== 'completed' || run.conclusion === 'success')) return null;
+  return {key,runType:'v3_cycle',editionDate:new Date(now.getTime()+4*3600000).toISOString().slice(0,10),
+    workflow,dueAt:hour.toISOString()};
 }

@@ -30,14 +30,24 @@ export default async function LegacySignal({ params }: { params: Promise<{ id: s
   const related = visible.filter(item => item.id !== story.id && item.category === story.category).slice(0, 3);
   const sources = story.body.trim().replace(/^Sources:\s*/i, '');
   // Short Signals use the reviewed brief. Only Long Reads expose Notion body blocks.
-  const fullEditorial = story.contentType === 'Long Read' ? await getLongReadBlocks(story.id) : [];
+  const fullEditorial = story.longReadBlocks ?? (story.contentType === 'Long Read' ? await getLongReadBlocks(story.id) : []);
   const article = articleBody(story.brief, fullEditorial);
   const recordedDate = new Intl.DateTimeFormat('en-GB', {
     day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC',
   }).format(new Date(story.createdAt));
   const sourceParts = sources.split(/(https?:\/\/[^\s<>]+)/g);
+  const structuredArticle = {
+    '@context': 'https://schema.org', '@type': 'NewsArticle',
+    headline: story.title, datePublished: story.createdAt,
+    description: story.brief.slice(0, 160), inLanguage: 'en',
+    mainEntityOfPage: `https://navvyasignal.com/signals/${encodeURIComponent(story.id)}`,
+    publisher: { '@type': 'Organization', name: 'NavvyaSignal', url: 'https://navvyasignal.com' },
+    articleSection: story.category,
+    citation: sourceParts.filter(part => /^https?:\/\//.test(part)),
+  };
   return <main className="container inner signal-article">
-    <p className="eyebrow">CURRENT INTELLIGENCE · V2</p>
+    <script type="application/ld+json" dangerouslySetInnerHTML={{__html:JSON.stringify(structuredArticle).replace(/</g, '\\u003c')}} />
+    <p className="eyebrow">CURRENT INTELLIGENCE</p>
     <p className="kicker">{story.category}{story.contentType ? ` · ${story.contentType}` : ''}</p>
     <h1>{story.title}</h1>
     <p className="signal-date">Record added <time dateTime={story.createdAt}>{recordedDate}</time></p>

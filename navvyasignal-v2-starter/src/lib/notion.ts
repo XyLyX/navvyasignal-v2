@@ -12,6 +12,7 @@ export type Story = {
  today: boolean; homepageDate: string | null; homepagePriority: number | null;
  watchlist: boolean; watchStatus: string; nextReview: string | null;
  createdAt: string; releaseEdition?: string; ready: boolean; coverageThemes: string[];
+ longReadBlocks?: ArticleBlock[];
 };
 type Text = { plain_text?: string };
 type Prop = { title?: Text[]; rich_text?: Text[]; select?: {name:string}|null;
