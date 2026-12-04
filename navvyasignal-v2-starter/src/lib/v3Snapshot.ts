@@ -24,6 +24,6 @@ export function readV3Snapshot(env: Record<string,string|undefined> = process.en
       for (const s of c.sources) { if (typeof s !== 'string' || new URL(s).protocol !== 'https:' || new URL(s).username || new URL(s).password) throw new Error('Invalid V3 source'); sources.add(s); }
       return c.text;
     }).join('\n\n');
-    return {id:e.slug,title:e.headline,brief,body:[...sources].join('\n'),category:categories[e.region],contentType:'Signal',today:false,homepageDate:null,homepagePriority:null,watchlist:false,watchStatus:'',nextReview:null,createdAt:new Date(e.approved_at).toISOString(),ready:true,coverageThemes:[]};
+    return {id:e.slug,title:e.headline,brief,body:[...sources].join('\n'),category:categories[e.region],contentType:'Signal',today:true,homepageDate:new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Dubai',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(e.approved_at)),homepagePriority:null,watchlist:false,watchStatus:'',nextReview:null,createdAt:new Date(e.approved_at).toISOString(),ready:true,coverageThemes:[]};
   });
 }

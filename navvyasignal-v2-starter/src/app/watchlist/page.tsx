@@ -3,7 +3,7 @@ import { getStories, type Story } from '@/lib/notion';
 import WatchCard, { type WatchEntry } from '@/components/WatchCard';
 import WatchTabs from '@/components/WatchTabs';
 
-export const metadata: Metadata = { title: 'Watchlist' };
+export const metadata: Metadata = { title: 'Watchlist', alternates: { canonical: '/watchlist' } };
 
 const slim = (s: Story): WatchEntry => ({ id: s.id, title: s.title, brief: s.brief, watchStatus: s.watchStatus, nextReview: s.nextReview });
 

@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import SignalArticleBody from '@/components/SignalArticleBody';
 import { articleBody } from '@/lib/signalArticle';
@@ -7,6 +8,11 @@ import { getStories, getLongReadBlocks } from '@/lib/notion';
 import { desks, matchesDeskCategory } from '@/lib/desks';
 import { v2ArticleRoutes } from '@/lib/v2Editorial';
 
+export async function generateMetadata({params}: {params: Promise<{id:string}>}): Promise<Metadata> {
+ const {id}=await params;
+ const story=v2ArticleRoutes(await getStories()).find(s=>s.id===id);
+ return story ? {title:story.title,description:story.brief.slice(0,160),alternates:{canonical:'/signals/'+encodeURIComponent(id)},openGraph:{type:'article',title:story.title,publishedTime:story.createdAt}} : {};
+}
 export const dynamicParams = false;
 
 export async function generateStaticParams() {
