@@ -25,3 +25,11 @@ jobs:
 
       - name: Prepare approved-only release candidate
         run: python -m v3_core.prepare_release /tmp/snapshot.json /tmp/v3-release/snapshot.json
+      - name: Retain approved release artifact only
+        if: ${{ hashFiles('/tmp/v3-release/snapshot.json') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: approved-v3-release
+          path: /tmp/v3-release/
+          retention-days: 1
+          if-no-files-found: error
