@@ -55,6 +55,8 @@ jobs:
             cp /tmp/v3-release/snapshot.* public/v3-approved/
           fi
           npm run build
+          test -s out/sitemap.xml
+          grep -q 'https://navvyasignal.com/signals' out/sitemap.xml
       - name: Re-export and verify approval state before promotion
         if: ${{ inputs.promote && steps.prepare.outputs.ready == 'true' }}
         env:
