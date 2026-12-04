@@ -5,43 +5,110 @@ from urllib.parse import urlsplit
 from .draft_contract import Evidence
 from .policy import canonical_url
 
-HOSTS = frozenset({"www.ecb.europa.eu","ecb.europa.eu","www.federalreserve.gov","federalreserve.gov","www.sebi.gov.in","sebi.gov.in"})
-MAX_BYTES = 2_000_000
+from subprocess import run
+from urllib.parse import urljoin
 
-class NoRedirect(HTTPRedirectHandler):
-    def redirect_request(self,*args,**kwargs):
-        return None
+FEEDS = (
+    ("European Central Bank", "https://www.ecb.europa.eu/rss/press.html", "europe", "markets_capital",
+     frozenset({"www.ecb.europa.eu", "ecb.europa.eu"}), None),
+    ("Eurostat", "https://ec.europa.eu/eurostat/api/dissemination/catalogue/rss/en/statistics-update.rss", "europe", "markets_capital",
+     frozenset({"ec.europa.eu"}), None),
+    ("Federal Reserve", "https://www.federalreserve.gov/feeds/press_all.xml", "north_america", "markets_capital",
+     frozenset({"www.federalreserve.gov", "federalreserve.gov"}), None),
+    ("U.S. Bureau of Labor Statistics", "https://www.bls.gov/feed/bls_latest.rss", "north_america", "markets_capital",
+     frozenset({"www.bls.gov", "bls.gov"}), None),
+    ("Press Information Bureau", "https://pib.gov.in/RssMain.aspx?ModId=6&Lang=1&Regid=1", "india_subcontinent", "business",
+     frozenset({"pib.gov.in", "www.pib.gov.in", "pib.nic.in", "www.pib.nic.in"}), None),
+    ("SEBI", "https://www.sebi.gov.in/sebirss.xml", "india_subcontinent", "markets_capital",
+     frozenset({"www.sebi.gov.in", "sebi.gov.in"}), None),
+    ("Central Bank of the UAE", "https://centralbank.ae/en/", "uae_middle_east", "markets_capital",
+     frozenset({"centralbank.ae", "www.centralbank.ae"}), r"^/en/news-and-publications/news-and-insights/press-release/[^/]+/?$"),
+    ("Dubai Media Office", "https://www.mediaoffice.ae/en/", "uae_middle_east", "business",
+     frozenset({"mediaoffice.ae", "www.mediaoffice.ae"}), r"^/en/news/\d{4}/[^/]+/\d{2}-\d{2}/[^/]+/?$"),
+)
+HOSTS = frozenset(host for feed in FEEDS for host in feed[4])
+MAX_BYTES = 3_000_000
+
+
+def checked_url(url, hosts):
+    url = canonical_url(url)
+    parsed = urlsplit(url)
+    if parsed.scheme != "https" or parsed.hostname not in hosts or parsed.port not in (None, 443):
+        raise ValueError("Unapproved source")
+    return url
+
+
+class SourceRedirect(HTTPRedirectHandler):
+    def __init__(self, hosts):
+        self.hosts = hosts
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        checked_url(newurl, self.hosts)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def fetch_public_source(url, hosts, limit):
+    checked_url(url, hosts)
+    request = Request(url, headers={"User-Agent": "NavvyaSignal source reader/3.0"})
+    with build_opener(SourceRedirect(hosts)).open(request, timeout=12) as response:
+        raw = response.read(limit + 1)
+        if len(raw) > limit:
+            raise ValueError("Source exceeds size limit")
+        return raw, response.headers.get_content_type(), response.headers.get_content_charset()
+
 
 class Paragraphs(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
         self.active = False
         self.parts = []
-    def handle_starttag(self,tag,attrs):
-        if tag == "p":
+        self.documents = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag in ("p", "h1", "h2", "li"):
             self.active = True
-    def handle_endtag(self,tag):
-        if tag == "p":
+        if tag == "a":
+            href = dict(attrs).get("href") or ""
+            if urlsplit(href).path.lower().endswith(".pdf"):
+                self.documents.append(href)
+
+    def handle_endtag(self, tag):
+        if tag in ("p", "h1", "h2", "li"):
             self.active = False
             self.parts.append("\n")
-    def handle_data(self,data):
+
+    def handle_data(self, data):
         if self.active:
             self.parts.append(data)
 
+
+def pdf_text(raw):
+    process = run(["pdftotext", "-f", "1", "-l", "12", "-", "-"], input=raw,
+                  capture_output=True, timeout=12, check=True)
+    return process.stdout.decode("utf-8", errors="replace")
+
+
 def fetch_evidence(url):
-    url = canonical_url(url)
-    parsed = urlsplit(url)
-    if parsed.scheme != "https" or parsed.hostname not in HOSTS or parsed.port not in (None,443):
-        raise ValueError("Unapproved source")
-    with build_opener(NoRedirect()).open(Request(url,headers={"User-Agent":"NavvyaSignal shadow/3.0"}),timeout=20) as response:
-        if response.headers.get_content_type() != "text/html":
-            raise ValueError("Unsupported evidence type")
-        raw = response.read(MAX_BYTES+1)
-        if len(raw)>MAX_BYTES:
-            raise ValueError("Evidence exceeds limit")
+    url = checked_url(url, HOSTS)
+    publisher_hosts = next(feed[4] for feed in FEEDS if urlsplit(url).hostname in feed[4])
+    raw, kind, charset = fetch_public_source(url, publisher_hosts, MAX_BYTES)
+    if kind == "application/pdf" and raw.startswith(b"%PDF-"):
+        text = pdf_text(raw)
+    elif kind == "text/html":
         parser = Paragraphs()
-        parser.feed(raw.decode(response.headers.get_content_charset() or "utf-8",errors="replace"))
-    excerpt = " ".join(" ".join(parser.parts).split())[:24000]
-    if len(excerpt)<100:
-        raise ValueError("Insufficient evidence")
-    return Evidence(url,excerpt)
+        parser.feed(raw.decode(charset or "utf-8", errors="replace"))
+        text = " ".join(parser.parts)
+        if urlsplit(url).hostname in {"centralbank.ae", "www.centralbank.ae"}:
+            documents = [urljoin(url, link) for link in parser.documents
+                         if urlsplit(urljoin(url, link)).path.startswith("/media/")
+                         and urlsplit(urljoin(url, link)).hostname in publisher_hosts]
+            if documents:
+                document, content_type, _ = fetch_public_source(documents[0], publisher_hosts, MAX_BYTES)
+                if content_type == "application/pdf" and document.startswith(b"%PDF-"):
+                    text = pdf_text(document) + "\n" + text
+    else:
+        raise ValueError("Unsupported evidence type")
+    excerpt = " ".join(text.split())[:24000]
+    if len(excerpt) < 180:
+        raise ValueError("Insufficient source text")
+    return Evidence(url, excerpt)

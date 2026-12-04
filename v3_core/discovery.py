@@ -1,63 +1,86 @@
-"""Shadow discovery only: no drafting, verification or publication."""
+"""Discover official releases independently across the four regional desks."""
 import os
-import urllib.request
-from urllib.parse import urlsplit
+import re
+from collections import Counter
+from datetime import datetime, timezone
+from html.parser import HTMLParser
+from urllib.parse import urljoin, urlsplit
+
 import psycopg
-from .scout import ingest_rss, MAX_FEED_BYTES
+
+from .analyst import REGIONS
+from .scout import MAX_FEED_BYTES, SourceItem, ingest_rss
+from .source_evidence import FEEDS, fetch_public_source
 from .storage import ingest_candidate
 
-FEEDS = (
-    ("SEBI", "https://www.sebi.gov.in/sebirss.xml", "india_subcontinent", "markets_capital", frozenset({"www.sebi.gov.in","sebi.gov.in"})),
-    ("European Central Bank", "https://www.ecb.europa.eu/rss/press.html", "europe", "markets_capital", frozenset({"www.ecb.europa.eu","ecb.europa.eu"})),
-    ("Federal Reserve", "https://www.federalreserve.gov/feeds/press_all.xml", "north_america", "markets_capital", frozenset({"www.federalreserve.gov","federalreserve.gov"})),
-)
 
-class NoRedirect(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, *args, **kwargs):
-        return None
+class ReleaseLinks(HTMLParser):
+    def __init__(self, pattern):
+        super().__init__(convert_charrefs=True)
+        self.pattern = pattern
+        self.links = {}
+        self.href = None
+        self.parts = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "a":
+            self.href = dict(attrs).get("href")
+            self.parts = []
+
+    def handle_data(self, data):
+        if self.href:
+            self.parts.append(data)
+
+    def handle_endtag(self, tag):
+        if tag != "a" or not self.href:
+            return
+        title = " ".join(" ".join(self.parts).split())
+        if len(title) >= 20 and self.pattern.match(urlsplit(self.href).path):
+            self.links[self.href] = title
+        self.href = None
+
+
+def discover(conn):
+    coverage = Counter()
+    for feed in FEEDS:
+        publisher, url, region, theme, hosts, pattern = feed
+        try:
+            raw, _, _ = fetch_public_source(url, hosts, MAX_FEED_BYTES)
+            if pattern:
+                parser = ReleaseLinks(re.compile(pattern))
+                parser.feed(raw.decode("utf-8", errors="replace"))
+                now = datetime.now(timezone.utc).isoformat()
+                items = [SourceItem(link, publisher, title[:500], urljoin(url, link), now)
+                         for link, title in parser.links.items()
+                         if urlsplit(urljoin(url, link)).hostname in hosts]
+            else:
+                items = ingest_rss(raw, publisher, hosts)
+        except (OSError, ValueError, SyntaxError) as exc:
+            print(f"::warning::{publisher} feed failed: {type(exc).__name__} {getattr(exc, 'code', '')}", flush=True)
+            continue
+        accepted = 0
+        for item in items[:8]:
+            try:
+                with conn.transaction():
+                    conn.execute("set local role navvyasignal_v3_ingest")
+                    ingest_candidate(conn, [item], region, {theme})
+                accepted += 1
+            except (ValueError, psycopg.Error) as exc:
+                print(f"::warning::{publisher} candidate skipped: {type(exc).__name__} {getattr(exc, 'sqlstate', '')}", flush=True)
+        coverage[region] += accepted
+        print(f"{publisher}: {accepted} candidates committed", flush=True)
+    for region in REGIONS:
+        print(f"Discovery {region}: {coverage[region]} candidates", flush=True)
+    return coverage
+
 
 def main():
-    opener = urllib.request.build_opener(NoRedirect())
-    total = 0
-    failures = 0
     with psycopg.connect(os.environ["DATABASE_URL"], sslmode="require", connect_timeout=15) as conn:
-        for publisher, url, region, theme, hosts in FEEDS:
-            try:
-                request = urllib.request.Request(url, headers={"User-Agent":"NavvyaSignal shadow discovery/3.0"})
-                with opener.open(request, timeout=20) as response:
-                    if urlsplit(response.geturl()).hostname not in hosts:
-                        raise ValueError("Unexpected feed host")
-                    items = ingest_rss(response.read(MAX_FEED_BYTES+1), publisher, hosts)
-                if not items:
-                    raise ValueError("Feed contains no eligible entries")
-                accepted=0
-                for item in items[:5]:
-                    try:
-                        with conn.transaction():
-                            conn.execute("set local role navvyasignal_v3_ingest")
-                            _, candidate = ingest_candidate(conn, [item], region, {theme})
-                            assert candidate.status == "manual_review"
-                        accepted += 1
-                    except Exception as exc:
-                        print("::warning::Candidate rejected",publisher,type(exc).__name__,flush=True)
-                total += accepted
-                if not accepted:
-                    raise ValueError("No eligible candidates persisted")
-                print(publisher, "candidates processed:", accepted)
+        coverage = discover(conn)
+    missing = set(REGIONS).difference(region for region, count in coverage.items() if count)
+    if missing:
+        raise SystemExit("Discovery unavailable for desks: " + ", ".join(sorted(missing)))
 
-            except Exception as exc:
-                print(publisher, 'source failed:', type(exc).__name__, getattr(exc, 'code', None), getattr(exc, 'sqlstate', None), flush=True)
-                failures += 1
-                continue
-    if not total:
-        raise RuntimeError("No candidates discovered")
-    print("Shadow candidates processed:", total)
-    if failures:
-        print("::warning::Partial discovery: source failures require attention", flush=True)
 
 if __name__ == "__main__":
-    try:
-        main()
-    except Exception as exc:
-        print("Discovery failed:", type(exc).__name__, getattr(exc,"sqlstate",None))
-        raise SystemExit(1) from None
+    main()

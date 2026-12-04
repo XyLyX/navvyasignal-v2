@@ -19,15 +19,31 @@ jobs:
         with:
           python-version: '3.11'
       - run: pip install 'psycopg[binary]==3.2.10'
-      - run: python -m v3_core.discovery
+      - run: command -v pdftotext || (sudo apt-get update && sudo apt-get install -y poppler-utils)
+      - id: discover
+        continue-on-error: true
+        run: python -m v3_core.discovery
         env:
           DATABASE_URL: ${{ secrets.V3_EDITORIAL_DATABASE_URL }}
-      - run: python -m v3_core.shadow_draft
+      - name: Draft one candidate per desk
+        run: |
+          failed=0
+          for desk in north_america europe india_subcontinent uae_middle_east; do
+            V3_DESK=$desk python -m v3_core.shadow_draft || failed=1
+          done
+          exit "$failed"
         env:
           DATABASE_URL: ${{ secrets.V3_EDITORIAL_DATABASE_URL }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           CLAUDE_MODEL: ${{ vars.CLAUDE_MODEL || 'claude-sonnet-4-6' }}
-      - run: python -m v3_core.shadow_verify
+      - if: ${{ !cancelled() }}
+        name: Verify one current revision per desk
+        run: |
+          failed=0
+          for desk in north_america europe india_subcontinent uae_middle_east; do
+            V3_DESK=$desk python -m v3_core.shadow_verify || failed=1
+          done
+          exit "$failed"
         env:
           DATABASE_URL: ${{ secrets.V3_VERIFIER_DATABASE_URL }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
@@ -38,6 +54,9 @@ jobs:
       - run: |
           cd /tmp
           printf '%s  snapshot.json\n' "$(cat snapshot.sha256)" | sha256sum -c -
+      - name: Require all four desks to be reachable
+        if: ${{ steps.discover.outcome == 'failure' }}
+        run: exit 1
       - name: Audit public site independently of editorial outcome
         if: always()
         run: |

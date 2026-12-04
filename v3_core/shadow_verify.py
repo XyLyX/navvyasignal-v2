@@ -9,9 +9,14 @@ def main():
     with psycopg.connect(os.environ["DATABASE_URL"],sslmode="require",connect_timeout=15) as conn:
         with conn.transaction():
             conn.execute("set local role navvyasignal_v3_verifier")
+            region = os.getenv('V3_DESK')
             row=conn.execute("""select r.id,r.body from editorial_v3.revisions r
+                join editorial_v3.stories s on s.id=r.story_id
                 where not exists(select 1 from editorial_v3.assessments a where a.revision_id=r.id)
-                order by r.created_at limit 1""").fetchone()
+                and not exists(select 1 from editorial_v3.exclusions e where e.event_fingerprint=s.event_fingerprint)
+                and not exists(select 1 from editorial_v3.revisions n where n.story_id=s.id and n.version>r.version)
+                and (%s::text is null or s.region=%s)
+                order by r.created_at desc,r.id limit 1""",(region,region)).fetchone()
             if not row:
                 print("No pending revision")
                 return
