@@ -1,6 +1,6 @@
 {
   "action": "publish-site-code-only",
   "production_commit": "7c8f59d0466c61b95949c965db18d4a405eb3696",
-  "requested_at": "2026-12-04T12:10:58.016Z",
-  "reason": "Homepage V3 edition and article canonical metadata"
+  "requested_at": "2026-12-04T12:38:22.228Z",
+  "reason": "Audited lease 27 recovery and homepage metadata rollout"
 }
