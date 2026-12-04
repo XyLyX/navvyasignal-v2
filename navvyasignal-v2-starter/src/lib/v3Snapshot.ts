@@ -1,11 +1,15 @@
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
 import type { Story } from './notion';
 
 export function readV3Snapshot(env: Record<string,string|undefined> = process.env): Story[] {
-  if (env.V3_SNAPSHOT_ENABLED !== '1') return [];
-  const raw = env.V3_PUBLIC_SNAPSHOT_FILE ? readFileSync(env.V3_PUBLIC_SNAPSHOT_FILE, 'utf8') : env.V3_PUBLIC_SNAPSHOT;
-  if (!raw || createHash('sha256').update(raw).digest('hex') !== env.V3_PUBLIC_SNAPSHOT_HASH) throw new Error('V3 snapshot integrity failure');
+  const bundled = join(process.cwd(), 'public', 'v3-approved', 'snapshot.json');
+  const useBundled = env.V3_SNAPSHOT_ENABLED === undefined && existsSync(bundled);
+  if (env.V3_SNAPSHOT_ENABLED !== '1' && !useBundled) return [];
+  const raw = useBundled ? readFileSync(bundled, 'utf8') : env.V3_PUBLIC_SNAPSHOT_FILE ? readFileSync(env.V3_PUBLIC_SNAPSHOT_FILE, 'utf8') : env.V3_PUBLIC_SNAPSHOT;
+  const expected = useBundled ? readFileSync(bundled.replace(/\.json$/, '.sha256'), 'utf8').trim() : env.V3_PUBLIC_SNAPSHOT_HASH;
+  if (!raw || createHash('sha256').update(raw).digest('hex') !== expected) throw new Error('V3 snapshot integrity failure');
   const snapshot = JSON.parse(raw);
   if (snapshot.schema !== 'v3-preview-1' || !Array.isArray(snapshot.entries)) throw new Error('Invalid V3 snapshot');
   const seen = new Set<string>();
