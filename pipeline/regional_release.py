@@ -222,7 +222,7 @@ def publish_once(api, ledger, state, force_build=False):
             client = gate.PostgresPublicationLease(gate.connect)
             handle, phase = client.reconcile(digest)
             recovery = (client, handle, phase)
-    if live['entries'] == current and (not force_build or state.get('phase') == 'verified'):
+    if refresh.legacy_entries(live['entries']) == current and (not force_build or state.get('phase') == 'verified'):
         if recovery:
             recovery[0].mark_reconciled(recovery[1], recovery[2])
         state.update(phase='verified',fingerprint=digest)
