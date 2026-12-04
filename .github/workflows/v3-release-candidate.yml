@@ -35,6 +35,9 @@ jobs:
         with:
           ref: release/v2-english
           path: production
+      - name: Record validated production head
+        working-directory: production
+        run: echo "PRODUCTION_HEAD=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -65,6 +68,7 @@ jobs:
           git config user.name 'NavvyaSignal release bot'
           git config user.email 'actions@users.noreply.github.com'
           git restore --worktree --staged .
-          rm -f navvyasignal-v2-starter/public/v3-approved/snapshot.json navvyasignal-v2-starter/public/v3-approved/snapshot.sha256
-          git restore --worktree . 
-          PYTHONPATH="$GITHUB_WORKSPACE" python -c 'from pathlib import Path; from v3_core.promote_snapshot import promote; import subprocess; print(promote(Path("/tmp/v3-release/snapshot.json"), subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip()))'
+          for file in navvyasignal-v2-starter/public/v3-approved/snapshot.json navvyasignal-v2-starter/public/v3-approved/snapshot.sha256; do
+            if ! git ls-files --error-unmatch "$file" >/dev/null 2>&1; then rm -f "$file"; fi
+          done 
+          PYTHONPATH="$GITHUB_WORKSPACE" python -c 'from pathlib import Path; from v3_core.promote_snapshot import promote; import subprocess; print(promote(Path("/tmp/v3-release/snapshot.json"), __import__("os").environ["PRODUCTION_HEAD"]))'
