@@ -7,9 +7,23 @@ from .draft_contract import validate_draft
 from .scout import SourceItem
 from .storage import ingest_candidate
 
+DRAFT_SCHEMA = {
+    "type": "object", "additionalProperties": False, "required": ["headline", "claims"],
+    "properties": {
+        "headline": {"type": "string"},
+        "claims": {"type": "array", "items": {
+            "type": "object", "additionalProperties": False, "required": ["text", "sources"],
+            "properties": {"text": {"type": "string"},
+                           "sources": {"type": "array", "items": {"type": "string"}}},
+        }},
+    },
+}
+
+
 def request_draft(system, context, evidence, *, max_tokens=4096):
     request = urllib.request.Request("https://api.anthropic.com/v1/messages", data=json.dumps({
         "model": os.environ["CLAUDE_MODEL"], "max_tokens": max_tokens, "system": system,
+        "output_config": {"format": {"type": "json_schema", "schema": DRAFT_SCHEMA}},
         "messages": [{"role": "user", "content": json.dumps(context)}],
     }).encode(), headers={"content-type": "application/json", "x-api-key": os.environ["ANTHROPIC_API_KEY"],
                          "anthropic-version": "2023-06-01"})
@@ -22,7 +36,11 @@ def request_draft(system, context, evidence, *, max_tokens=4096):
         raw=raw[len("```json\n"):-3].strip()
     elif raw.startswith("```\n") and raw.endswith("```"):
         raw=raw[4:-3].strip()
-    return validate_draft(json.loads(raw), evidence)
+    try:
+        payload = json.loads(raw)
+    except json.JSONDecodeError:
+        raise ValueError("Draft response was not valid JSON") from None
+    return validate_draft(payload, evidence)
 
 
 

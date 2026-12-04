@@ -108,9 +108,18 @@ def main():
             verifier.execute("set local role navvyasignal_v3_verifier")
             rows = verifier.execute(INPUTS).fetchall()
     now = datetime.now(ZoneInfo("Asia/Dubai"))
+    periods = (("insight", now.date().isoformat(), 2),
+               ("long_read", now.strftime("%G-W%V"), 3))
+    failed = False
     with psycopg.connect(os.environ["DATABASE_URL"], sslmode="require", connect_timeout=15) as conn:
-        synthesize(conn, rows, "insight", now.date().isoformat(), 2)
-        synthesize(conn, rows, "long_read", now.strftime("%G-W%V"), 3)
+        for format_name, period, minimum in periods:
+            try:
+                synthesize(conn, rows, format_name, period, minimum)
+            except (ValueError, OSError, psycopg.Error) as exc:
+                failed = True
+                print(f"::warning::{format_name} draft failed: {type(exc).__name__} {getattr(exc, 'code', '')}", flush=True)
+    if failed:
+        raise SystemExit("One or more synthesis drafts failed")
 
 
 if __name__ == "__main__":
