@@ -38,3 +38,10 @@ jobs:
       - run: |
           cd /tmp
           printf '%s  snapshot.json\n' "$(cat snapshot.sha256)" | sha256sum -c -
+      - name: Check public website endpoints
+        run: |
+          for route in / /insights /strategic-outlook /sitemap.xml; do
+            curl --fail --silent --show-error --max-time 30 "https://navvyasignal.com$route" -o /tmp/site-response
+            test -s /tmp/site-response
+            echo "Public endpoint reachable: $route"
+          done
