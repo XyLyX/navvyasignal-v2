@@ -1,13 +1,10 @@
 name: V3 private Claude draft
 on:
-  push:
-    branches: [architecture/v3-supabase-cutover]
-    paths: [.github/workflows/v3-shadow-draft.yml, v3_core/shadow_draft.py]
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: v3-shadow-draft
+  group: v3-integrated-shadow
   cancel-in-progress: false
 jobs:
   draft:
@@ -18,7 +15,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: pip install 'psycopg[binary]>=3.2,<4'
+      - run: pip install 'psycopg[binary]==3.2.10'
+      - run: command -v pdftotext || (sudo apt-get update && sudo apt-get install -y poppler-utils)
       - run: python -m v3_core.shadow_draft
         env:
           DATABASE_URL: ${{ secrets.V3_EDITORIAL_DATABASE_URL }}

@@ -1,13 +1,10 @@
 name: V3 private live discovery
 on:
-  push:
-    branches: [architecture/v3-supabase-cutover]
-    paths: [.github/workflows/v3-shadow-discovery.yml, v3_core/discovery.py]
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: v3-shadow-discovery
+  group: v3-integrated-shadow
   cancel-in-progress: false
 jobs:
   discover:
@@ -18,7 +15,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: pip install 'psycopg[binary]>=3.2,<4'
+      - run: pip install 'psycopg[binary]==3.2.10'
       - run: python -m v3_core.discovery
         env:
           DATABASE_URL: ${{ secrets.V3_EDITORIAL_DATABASE_URL }}

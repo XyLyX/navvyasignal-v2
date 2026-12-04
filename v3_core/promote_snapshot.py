@@ -13,8 +13,8 @@ def promote(source, expected_head):
     if hashlib.sha256(raw).hexdigest()!=digest:
         raise ValueError("Snapshot integrity failure")
     data=json.loads(raw)
-    if data.get("schema")!="v3-preview-1" or not data.get("entries"):
-        raise ValueError("No approved release")
+    if data.get("schema")!="v3-preview-1" or not isinstance(data.get("entries"), list):
+        raise ValueError("Invalid approved snapshot")
     if git("branch","--show-current")!="release/v2-english" or git("rev-parse","HEAD")!=expected_head or git("status","--porcelain"):
         raise RuntimeError("Production checkout not clean or head changed")
     target=Path("navvyasignal-v2-starter/public/v3-approved/snapshot.json")

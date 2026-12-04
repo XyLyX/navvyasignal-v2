@@ -1,16 +1,10 @@
 name: V3 shadow verification
 on:
   workflow_dispatch:
-  push:
-    branches: [architecture/v3-supabase-cutover]
-    paths:
-      - '.github/workflows/v3-shadow-verify.yml'
-      - 'v3_core/shadow_verify.py'
-      - 'v3_core/verify_contract.py'
 permissions:
   contents: read
 concurrency:
-  group: v3-shadow-verify
+  group: v3-integrated-shadow
   cancel-in-progress: false
 jobs:
   verify:
@@ -21,7 +15,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: pip install 'psycopg[binary]>=3.2,<4'
+      - run: pip install 'psycopg[binary]==3.2.10'
+      - run: command -v pdftotext || (sudo apt-get update && sudo apt-get install -y poppler-utils)
       - run: python -m v3_core.shadow_verify
         env:
           DATABASE_URL: ${{ secrets.V3_VERIFIER_DATABASE_URL }}

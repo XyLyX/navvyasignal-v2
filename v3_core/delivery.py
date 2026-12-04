@@ -65,8 +65,9 @@ def stage(target):
             print(f"Routine auto-approvals: {saved}", flush=True)
         rows = conn.execute(QUERY).fetchall()
         payload, digest = build_snapshot(rows)
-        for row in rows:
-            conn.execute("select editorial_v3.enqueue_approved(%s)", (row[0],))
+        conn.execute("""select sum(editorial_v3.enqueue_approved(a.revision_id))
+          from editorial_v3.approvals a where not exists(
+            select 1 from editorial_v3.publication_queue q where q.revision_id=a.revision_id)""").fetchone()
         # A runner lost on its final attempt must not leave an immortal lease.
         conn.execute("""update editorial_v3.publication_queue
           set status='failed',lease_owner=null,lease_until=null
