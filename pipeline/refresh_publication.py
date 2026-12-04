@@ -52,6 +52,10 @@ def fetch_entries():
         seen.add(cursor)
     raise ValueError("Notion pagination exceeded safety ceiling")
 
+def legacy_entries(entries):
+    # V3 snapshot records are not Notion records. Compare only the legacy namespace.
+    return [e for e in entries if not re.fullmatch(r"signal-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", e["id"])]
+
 class PublicationTimeout(RuntimeError):
     """A build was accepted, but its public snapshot is still unverified."""
 
@@ -62,7 +66,7 @@ def wait_for_publication(current, timeout_seconds=600, poll_seconds=20):
         time.sleep(min(poll_seconds, max(0, deadline - time.monotonic())))
         try:
             live = request("https://navvyasignal.com/publication-state")
-            if live.get("version") == 1 and live.get("entries") == current:
+            if live.get("version") == 1 and legacy_entries(live.get("entries", [])) == current:
                 print("Production publication verified.", flush=True)
                 return
             last_state = "production snapshot still differs"
@@ -106,7 +110,7 @@ def main(approved_refresh=False):
     deployed = request("https://navvyasignal.com/publication-state")
     if deployed.get("version") != 1 or not isinstance(deployed.get("entries"), list):
         raise ValueError("Deployed publication state is unavailable; no blind build triggered")
-    if current == deployed["entries"]:
+    if current == legacy_entries(deployed["entries"]):
         print("Approved public content matches production; no build needed.")
         return
     print("Approved public content differs from production.")
