@@ -1,0 +1,48 @@
+name: V3 release candidate validation
+on:
+  push:
+    branches: [architecture/v3-supabase-cutover]
+    paths: ['.github/workflows/v3-release-candidate.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: v3-release-candidate
+  cancel-in-progress: false
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install 'psycopg[binary]==3.2.10'
+      - run: python -m v3_core.export_approved /tmp/snapshot.json
+        env:
+          V3_EXPORT_DATABASE_URL: ${{ secrets.V3_VERIFIER_DATABASE_URL }}
+      - id: prepare
+        run: |
+          python -m v3_core.prepare_release /tmp/snapshot.json /tmp/v3-release/snapshot.json
+          if test -f /tmp/v3-release/snapshot.json; then echo 'ready=true' >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/checkout@v4
+        with:
+          ref: release/v2-english
+          path: production
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate exact production branch
+        working-directory: production/navvyasignal-v2-starter
+        env:
+          V2_CI_STATIC_FIXTURE: '1'
+        run: |
+          npm ci
+          npm run typecheck
+          npm test
+          if test -f /tmp/v3-release/snapshot.json; then
+            mkdir -p public/v3-approved
+            cp /tmp/v3-release/snapshot.* public/v3-approved/
+          fi
+          npm run build
