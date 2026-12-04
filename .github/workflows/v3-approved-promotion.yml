@@ -78,11 +78,29 @@ jobs:
           done 
           RESULT=$(PYTHONPATH="$GITHUB_WORKSPACE" python -c 'import sys,os; sys.path.insert(0,os.environ["GITHUB_WORKSPACE"]); from pathlib import Path; from v3_core.promote_snapshot import promote; import subprocess; print(promote(Path("/tmp/v3-release/snapshot.json"), __import__("os").environ["PRODUCTION_HEAD"]))')
           if [[ "$RESULT" =~ ^[0-9a-f]{40}$ ]]; then echo "commit=$RESULT" >> "$GITHUB_OUTPUT"; elif [[ "$RESULT" != None ]]; then exit 1; fi
+      - name: Check actual live snapshot before deployment
+        id: live
+        if: ${{ (inputs.promote || github.event_name == 'schedule') && steps.prepare.outputs.ready == 'true' }}
+        working-directory: production
+        run: |
+          python - <<'PY'
+          import urllib.request, pathlib, os, hashlib
+          expected=pathlib.Path('/tmp/v3-release/snapshot.json').read_bytes()
+          try:
+              with urllib.request.urlopen('https://navvyasignal.com/v3-approved/snapshot.json',timeout=20) as r:
+                  live=r.read(8000001)
+          except Exception:
+              live=b''
+          if hashlib.sha256(live).digest()!=hashlib.sha256(expected).digest():
+              with open(os.environ['GITHUB_OUTPUT'],'a') as f: f.write('deploy=true\n')
+          else: print('Approved snapshot already live')
+          PY
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - name: Request fenced deployment
-        if: ${{ steps.promote.outputs.commit != '' }}
+        if: ${{ steps.live.outputs.deploy == 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
-          TARGET_COMMIT: ${{ steps.promote.outputs.commit }}
+          TARGET_COMMIT: ${{ steps.live.outputs.commit }}
         run: |
           git clone --branch main --single-branch "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git" /tmp/deploy-request
           cd /tmp/deploy-request
