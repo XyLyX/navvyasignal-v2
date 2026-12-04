@@ -56,13 +56,14 @@ jobs:
               except Exception as e:
                   failed.append(route)
                   print(route,'FAILED',getattr(e,'code',type(e).__name__),flush=True)
-          for route in ['/signals','/rss.xml','/sitemap.xml','/signals/signal-'+pilot]:
+          for route in ['/','/signals','/rss.xml','/sitemap.xml','/signals/signal-'+pilot]:
               try:
                   with urllib.request.urlopen('https://navvyasignal.com'+route,timeout=25) as r:
                       body=r.read(8000000).decode('utf-8','replace')
                       if (pilot if route!='/signals/signal-'+pilot else 'Boris Vujčić') not in body:
                           failed.append(route+' missing pilot')
                       else: print(route,'pilot verified',flush=True)
+                      if route in ['/', '/signals/signal-'+pilot] and not re.search(r'rel="canonical"',body): failed.append(route+' missing canonical')
               except Exception as e: failed.append(route+' pilot check')
           if failed: raise SystemExit('Failed routes: '+', '.join(failed))
           PY
