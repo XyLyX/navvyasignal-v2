@@ -5,6 +5,7 @@ from collections import Counter
 from datetime import datetime, timezone
 from html.parser import HTMLParser
 from urllib.parse import urljoin, urlsplit
+from zoneinfo import ZoneInfo
 
 import psycopg
 
@@ -35,9 +36,22 @@ class ReleaseLinks(HTMLParser):
         if tag != "a" or not self.href:
             return
         title = " ".join(" ".join(self.parts).split())
-        if len(title) >= 20 and self.pattern.match(urlsplit(self.href).path):
-            self.links[self.href] = title
+        path = urlsplit(self.href).path
+        if self.pattern.match(path):
+            if len(title) < 20:
+                title = path.rstrip("/").rsplit("/", 1)[-1].replace("-", " ")
+            if len(title) >= 12:
+                self.links[self.href] = title
         self.href = None
+
+
+def listed_date(url):
+    path = urlsplit(url).path
+    match = re.fullmatch(r"/eurostat/web/products-euro-indicators/w/\d+-(\d{8})-[a-z]+/?", path)
+    if not match:
+        return None
+    return datetime.strptime(match.group(1), "%d%m%Y").replace(
+        tzinfo=ZoneInfo("Europe/Luxembourg")).isoformat()
 
 
 def discover(conn):
@@ -50,7 +64,8 @@ def discover(conn):
                 parser = ReleaseLinks(re.compile(pattern))
                 parser.feed(raw.decode("utf-8", errors="replace"))
                 now = datetime.now(timezone.utc).isoformat()
-                items = [SourceItem(link, publisher, title[:500], urljoin(url, link), now)
+                items = [SourceItem(link, publisher, title[:500], urljoin(url, link), now,
+                                    listed_date(urljoin(url, link)))
                          for link, title in parser.links.items()
                          if urlsplit(urljoin(url, link)).hostname in hosts]
             else:

@@ -52,7 +52,7 @@ def ingest_candidate(conn, items, region, themes, body=None):
             for url in urls:
                 cur.execute("select pg_advisory_xact_lock(hashtextextended(%s, 0))", (url,))
             cur.execute("""select distinct s.event_fingerprint from editorial_v3.stories s
-                join editorial_v3.sources u on s.id=u.story_id where u.canonical_url=any(%s)""", (urls,))
+                join editorial_v3.sources u on s.id=u.story_id where s.format='signal' and u.canonical_url=any(%s)""", (urls,))
             existing = cur.fetchall()
             if len(existing) > 1:
                 raise ValueError("Sources match multiple existing events")

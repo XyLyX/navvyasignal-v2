@@ -5,16 +5,18 @@ from pathlib import Path
 from .publication_snapshot import build_snapshot
 
 QUERY = """
-select r.id,s.id,s.headline,s.region,s.themes,r.body,r.content_hash,a.approved_at
+select r.id,s.id,case when a.approved_by='v3-routine-statistics' then r.body::jsonb->>'headline' else s.headline end,s.region,s.themes,r.body,r.content_hash,a.approved_at
 from editorial_v3.approvals a
 join editorial_v3.revisions r on r.id=a.revision_id
 join editorial_v3.stories s on s.id=r.story_id
 join editorial_v3.assessments v on v.id=a.assessment_id and v.revision_id=r.id
 where a.content_hash=r.content_hash
-and v.decision='manual_review' and v.evidence->>'all_supported'='true'
+and v.evidence->>'all_supported'='true'
+and (v.decision='manual_review' or (v.decision='auto_eligible' and a.approved_by='v3-routine-statistics' and v.policy_version='routine-statistics-v1'))
+and not editorial_v3.is_held(s.headline,r.body)
 and not exists(select 1 from editorial_v3.exclusions x where x.event_fingerprint=s.event_fingerprint)
 and not exists(select 1 from editorial_v3.revisions n where n.story_id=s.id and n.version>r.version)
-and not exists(select 1 from editorial_v3.assessments n where n.revision_id=r.id and n.created_at>v.created_at)
+and not exists(select 1 from editorial_v3.assessments n where n.revision_id=r.id and n.id<>v.id and (n.created_at,n.id)>=(v.created_at,v.id))
 order by a.approved_at desc,s.id
 """
 
