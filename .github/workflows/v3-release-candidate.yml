@@ -28,7 +28,7 @@ jobs:
           if test -f /tmp/v3-release/snapshot.json; then echo 'ready=true' >> "$GITHUB_OUTPUT"; fi
       - uses: actions/checkout@v4
         with:
-          ref: release/v2-english
+          ref: 990696bfc63c4580f92acbb40818d13bd21d2cdf
           path: production
       - uses: actions/setup-node@v4
         with:
