@@ -1,6 +1,6 @@
 {
   "action": "publish-site-code-only",
-  "production_commit": "7fde8010fae37292ef9792595d62791cb7f256f9",
-  "requested_at": "2026-12-04T10:46:31.255Z",
-  "reason": "Deploy validated root sitemap correction"
+  "production_commit": "29a7e9410f87e6bf2ef5e17534fb3974b574b7e6",
+  "requested_at": "2026-12-04T11:29:53.400557+00:00",
+  "reason": "Approved V3 snapshot promotion"
 }
