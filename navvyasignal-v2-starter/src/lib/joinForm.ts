@@ -66,17 +66,21 @@ export async function submitJoin(
   if (Object.keys(errors).length) return { ok: false, reason: 'invalid', errors };
   if (opts.honeypot && opts.honeypot.trim()) return { ok: false, reason: 'spam' }; // bots fill the hidden field; send nothing
   const f = opts.fetchImpl ?? fetch;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), opts.timeoutMs ?? 15_000);
   try {
     const res = await f(JOIN_FORM_ENDPOINT, {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: joinPayload(v, ''),
       redirect: 'manual',
-      signal: AbortSignal.timeout(opts.timeoutMs ?? 15_000),
+      signal: controller.signal,
     });
     if (res.type === 'opaqueredirect' || (res.status >= 300 && res.status < 400)) return { ok: false, reason: 'http', status: res.status };
     return res.status >= 200 && res.status < 300 ? { ok: true } : { ok: false, reason: 'http', status: res.status };
   } catch (e) {
-    return { ok: false, reason: e instanceof Error && (e.name === 'TimeoutError' || e.name === 'AbortError') ? 'timeout' : 'network' };
+    return { ok: false, reason: controller.signal.aborted || (e instanceof Error && (e.name === 'TimeoutError' || e.name === 'AbortError')) ? 'timeout' : 'network' };
+  } finally {
+    clearTimeout(timer);
   }
 }
