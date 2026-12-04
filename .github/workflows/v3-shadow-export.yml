@@ -24,9 +24,12 @@ jobs:
           printf '%s  snapshot.json\n' "$(cat snapshot.sha256)" | sha256sum -c -
 
       - name: Prepare approved-only release candidate
-        run: python -m v3_core.prepare_release /tmp/snapshot.json /tmp/v3-release/snapshot.json
+        id: prepare
+        run: |
+          python -m v3_core.prepare_release /tmp/snapshot.json /tmp/v3-release/snapshot.json
+          if test -f /tmp/v3-release/snapshot.json; then echo 'ready=true' >> "$GITHUB_OUTPUT"; fi
       - name: Retain approved release artifact only
-        if: ${{ hashFiles('/tmp/v3-release/snapshot.json') != '' }}
+        if: ${{ steps.prepare.outputs.ready == 'true' }}
         uses: actions/upload-artifact@v4
         with:
           name: approved-v3-release
