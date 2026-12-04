@@ -1,6 +1,6 @@
 {
   "action": "publish-site-code-only",
-  "production_commit": "30d30ac25c791b6857697b0d04f5cc25259f39a8",
-  "requested_at": "2026-12-04T08:01:50.430Z",
-  "reason": "User authorized deployment of validated V3-compatible reader; preserve legacy and held content"
+  "production_commit": "78a28d4c896e0037f0bd2dc39fb43bb0b7a28c17",
+  "requested_at": "2026-12-04T09:38:23.345Z",
+  "reason": "Retry corrected production compatibility after audited terminal Netlify failure reconciliation"
 }
