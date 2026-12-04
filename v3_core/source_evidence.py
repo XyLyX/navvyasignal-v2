@@ -5,7 +5,7 @@ from urllib.parse import urlsplit
 from .draft_contract import Evidence
 from .policy import canonical_url
 
-HOSTS = frozenset({"www.ecb.europa.eu","ecb.europa.eu","www.federalreserve.gov","federalreserve.gov"})
+HOSTS = frozenset({"www.ecb.europa.eu","ecb.europa.eu","www.federalreserve.gov","federalreserve.gov","www.sebi.gov.in","sebi.gov.in"})
 MAX_BYTES = 2_000_000
 
 class NoRedirect(HTTPRedirectHandler):
