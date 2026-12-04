@@ -3,6 +3,7 @@ on:
   push:
     branches: [main]
     paths: ['ops/site-code-publish-request.json']
+  workflow_dispatch:
 permissions:
   contents: read
 concurrency:
