@@ -3,6 +3,7 @@ import os,json,urllib.request,urllib.error
 import psycopg
 from .source_evidence import fetch_evidence
 from .verify_contract import assess
+from .eligibility import assess_candidate
 
 def main():
     with psycopg.connect(os.environ["DATABASE_URL"],sslmode="require",connect_timeout=15) as conn:
@@ -67,6 +68,10 @@ def main():
         print("Gemini JSON parsed",flush=True)
         verdict=assess(draft,evidence,parsed)
         print("Claim contract passed",flush=True)
+        eligibility=assess_candidate(draft["headline"], [e.url for e in evidence],
+                                     verified=verdict["all_supported"])
+        verdict["eligibility"]={"decision":eligibility.decision.value,"reasons":list(eligibility.reasons)}
+        print("Eligibility:",eligibility.decision.value,flush=True)
         with conn.transaction():
             conn.execute("set local role navvyasignal_v3_verifier")
             conn.execute("insert into editorial_v3.assessments(revision_id,decision,evidence,policy_version,actor) values (%s,%s,%s::jsonb,'shadow-v1',current_user)",(rid,verdict["decision"],json.dumps(verdict)))
