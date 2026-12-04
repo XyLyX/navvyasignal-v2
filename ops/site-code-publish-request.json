@@ -1,6 +1,6 @@
 {
   "action": "publish-site-code-only",
-  "production_commit": "990696bfc63c4580f92acbb40818d13bd21d2cdf",
-  "requested_at": "2026-12-04T10:22:21.194Z",
-  "reason": "Deploy production-validated bundled snapshot reader after all regression tests passed"
+  "production_commit": "7fde8010fae37292ef9792595d62791cb7f256f9",
+  "requested_at": "2026-12-04T10:46:31.255Z",
+  "reason": "Deploy validated root sitemap correction"
 }
