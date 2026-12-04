@@ -8,9 +8,11 @@ def assess(draft,evidence,result):
     claims=result["claims"]
     if len(claims)!=len(checked["claims"]):
         raise ValueError("Incomplete verification")
-    for i,claim in enumerate(claims):
-        if not isinstance(claim,dict) or claim.get("index")!=i:
-            raise ValueError("Claim mapping mismatch")
+    indices = [claim.get("index") for claim in claims if isinstance(claim,dict)]
+    if any(type(index) is not int for index in indices) or sorted(indices) != list(range(len(claims))):
+        raise ValueError("Claim mapping mismatch")
+    claims = sorted(claims, key=lambda claim: claim["index"])
+    for claim in claims:
         if claim.get("verdict") not in ("supported","unsupported","uncertain"):
             raise ValueError("Unknown verdict")
         if not isinstance(claim.get("reason"),str) or not claim["reason"].strip():

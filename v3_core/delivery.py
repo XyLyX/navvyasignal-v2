@@ -117,7 +117,7 @@ def reconcile(target):
                     article = BASE + path
                     if channel == "website":
                         page = read_public(path)
-                        if article not in sitemap or not 500 < len(page) or (
+                        if article not in sitemap or len(page) <= 500 or (
                                 ('rel="canonical" href="' + article + '"').encode() not in page
                                 and ('href="' + article + '" rel="canonical"').encode() not in page):
                             raise ValueError("Article canonical or sitemap entry missing")

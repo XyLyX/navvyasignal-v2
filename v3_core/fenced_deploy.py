@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 import os
 import re
 import subprocess
+from pathlib import Path
 from urllib.request import Request, urlopen
 
 from pipeline import code_deploy_receipt as receipt
@@ -12,7 +13,7 @@ from pipeline import publication_lease_gate as gate
 def deploy(expected):
     if not re.fullmatch(r"[0-9a-f]{40}", expected):
         raise ValueError("Expected production commit missing")
-    command = ["git", "-C", "production", "ls-remote", "origin", "refs/heads/release/v2-english"]
+    command = ["git", "-C", str(Path(os.environ["GITHUB_WORKSPACE"]) / "production"), "ls-remote", "origin", "refs/heads/release/v2-english"]
     current = subprocess.check_output(command, text=True).split()[0]
     if current != expected:
         raise RuntimeError("Production head moved before deployment")
