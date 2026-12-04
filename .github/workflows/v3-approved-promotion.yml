@@ -1,49 +1,157 @@
-name: V3 release candidate validation
+name: V3 scheduled editorial and publication
 on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/v3-approved-promotion.yml']
   schedule:
     - cron: '8,38 * * * *'
   workflow_dispatch:
     inputs:
       promote:
-        description: 'Promote validated approved snapshot'
+        description: 'Publish approved content; leave false to validate only'
         type: boolean
-        default: false
+        default: true
+
 permissions:
-  contents: write
-  actions: write
+  contents: read
+
 concurrency:
-  group: v3-release-candidate
+  group: v3-integrated-shadow
   cancel-in-progress: false
+
 jobs:
-  validate:
+  editorial:
+    if: github.repository == 'XyLyX/navvyasignal-v2'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
         with:
           ref: architecture/v3-supabase-cutover
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
       - run: pip install 'psycopg[binary]==3.2.10'
-      - run: python -m v3_core.export_approved /tmp/snapshot.json
+      - run: command -v pdftotext || (sudo apt-get update && sudo apt-get install -y poppler-utils)
+      - run: python -m unittest discover -s tests -p 'test_v3*.py'
+      - id: discover
+        continue-on-error: true
+        run: python -m v3_core.discovery
         env:
-          V3_EXPORT_DATABASE_URL: ${{ secrets.V3_VERIFIER_DATABASE_URL }}
-      - id: prepare
+          DATABASE_URL: ${{ secrets.V3_EDITORIAL_DATABASE_URL }}
+      - name: Draft Signals for each desk
         run: |
-          python -m v3_core.prepare_release /tmp/snapshot.json /tmp/v3-release/snapshot.json
-          if test -f /tmp/v3-release/snapshot.json; then echo 'ready=true' >> "$GITHUB_OUTPUT"; fi
+          failed=0
+          for desk in north_america europe india_subcontinent uae_middle_east; do
+            V3_DESK=$desk python -m v3_core.shadow_draft || failed=1
+          done
+          exit "$failed"
+        env:
+          DATABASE_URL: ${{ secrets.V3_EDITORIAL_DATABASE_URL }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          CLAUDE_MODEL: ${{ vars.CLAUDE_MODEL || 'claude-sonnet-4-6' }}
+      - name: Verify Signals independently
+        if: ${{ !cancelled() }}
+        run: |
+          failed=0
+          for desk in north_america europe india_subcontinent uae_middle_east; do
+            V3_DESK=$desk python -m v3_core.shadow_verify || failed=1
+          done
+          exit "$failed"
+        env:
+          DATABASE_URL: ${{ secrets.V3_VERIFIER_DATABASE_URL }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-2.5-flash' }}
+      - name: Draft cross-desk editorial formats
+        if: ${{ !cancelled() }}
+        run: python -m v3_core.synthesis
+        env:
+          DATABASE_URL: ${{ secrets.V3_EDITORIAL_DATABASE_URL }}
+          V3_VERIFIER_DATABASE_URL: ${{ secrets.V3_VERIFIER_DATABASE_URL }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          CLAUDE_MODEL: ${{ vars.CLAUDE_MODEL || 'claude-sonnet-4-6' }}
+      - name: Verify cross-desk editorial formats
+        if: ${{ !cancelled() }}
+        run: |
+          failed=0
+          for format in insight long_read; do
+            V3_FORMAT=$format python -m v3_core.shadow_verify || failed=1
+          done
+          exit "$failed"
+        env:
+          DATABASE_URL: ${{ secrets.V3_VERIFIER_DATABASE_URL }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-2.5-flash' }}
+      - name: Report discovery gaps
+        if: ${{ steps.discover.outcome == 'failure' }}
+        run: exit 1
+
+  publish:
+    needs: editorial
+    if: ${{ always() && !cancelled() && github.repository == 'XyLyX/navvyasignal-v2' && (github.event_name != 'workflow_dispatch' || inputs.promote) }}
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    environment: v2-preview
+    timeout-minutes: 25
+    concurrency:
+      group: regional-publication
+      cancel-in-progress: false
+    env:
+      V3_DELIVERY_DATABASE_URL: ${{ secrets.V3_VERIFIER_DATABASE_URL }}
+      V3_AUTO_APPROVAL: ${{ vars.V3_AUTO_APPROVAL || '1' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: architecture/v3-supabase-cutover
+          path: editorial
+          persist-credentials: false
       - uses: actions/checkout@v4
         with:
           ref: release/v2-english
           path: production
-      - name: Record validated production head
-        working-directory: production
-        run: echo "PRODUCTION_HEAD=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install 'psycopg[binary]==3.2.10'
+      - id: snapshot
+        name: Stage queued approvals and inspect live delivery
+        working-directory: editorial
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+        run: |
+          python -m v3_core.delivery stage /tmp/v3-snapshot.json
+          head=$(git -C ../production rev-parse HEAD)
+          echo "head=$head" >> "$GITHUB_OUTPUT"
+          set +e
+          python -m v3_core.delivery is-live /tmp/v3-snapshot.json
+          state=$?
+          set -e
+          if [ "$state" = 3 ]; then
+            echo 'build=true' >> "$GITHUB_OUTPUT"
+          elif [ "$state" != 0 ]; then
+            exit "$state"
+          else
+            PYTHONPATH="$GITHUB_WORKSPACE" python - "$head" <<'PY'
+          import os, sys
+          from pipeline.code_deploy_receipt import deployments
+          active = next((d for d in deployments() if d.get('context')=='production'
+                         and d.get('state')=='ready' and d.get('published_at')), None)
+          if active is None or active.get('commit_ref') != sys.argv[1]:
+              with open(os.environ['GITHUB_OUTPUT'], 'a') as f: f.write('build=true\n')
+          PY
+          fi
       - uses: actions/setup-node@v4
+        if: steps.snapshot.outputs.build == 'true'
         with:
           node-version: '22'
-      - name: Validate exact production branch
+      - name: Validate the production website against the exact approved snapshot
+        if: steps.snapshot.outputs.build == 'true'
         working-directory: production/navvyasignal-v2-starter
         env:
           V2_CI_STATIC_FIXTURE: '1'
@@ -51,63 +159,44 @@ jobs:
           npm ci
           npm run typecheck
           npm test
-          if test -f /tmp/v3-release/snapshot.json; then
-            mkdir -p public/v3-approved
-            cp /tmp/v3-release/snapshot.* public/v3-approved/
-          fi
+          mkdir -p public/v3-approved
+          cp /tmp/v3-snapshot.json public/v3-approved/snapshot.json
+          cp /tmp/v3-snapshot.sha256 public/v3-approved/snapshot.sha256
           npm run build
-          test -s out/sitemap.xml
-          grep -q 'https://navvyasignal.com/signals' out/sitemap.xml
-      - name: Re-export and verify approval state before promotion
-        if: ${{ (inputs.promote || github.event_name == 'schedule') && steps.prepare.outputs.ready == 'true' }}
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          entries = json.loads(Path('/tmp/v3-snapshot.json').read_text())['entries']
+          rss = Path('out/rss.xml').read_text()
+          sitemap = Path('out/sitemap.xml').read_text()
+          for entry in entries[:30]:
+              route = 'https://navvyasignal.com/signals/' + entry['slug']
+              if route not in rss or route not in sitemap:
+                  raise RuntimeError('Missing build route ' + route)
+          PY
+      - name: Publish validated snapshot under the production lease
+        if: steps.snapshot.outputs.build == 'true'
         env:
-          V3_EXPORT_DATABASE_URL: ${{ secrets.V3_VERIFIER_DATABASE_URL }}
+          PRODUCTION_HEAD: ${{ steps.snapshot.outputs.head }}
+          V2_NETLIFY_BUILD_HOOK: ${{ secrets.V2_NETLIFY_BUILD_HOOK }}
+          PUBLICATION_LEASE_REQUIRED: ${{ vars.PUBLICATION_LEASE_REQUIRED }}
+          PUBLICATION_DATABASE_URL: ${{ secrets.PUBLICATION_DATABASE_URL }}
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
         run: |
-          python -m v3_core.export_approved /tmp/recheck.json
-          cmp /tmp/recheck.json /tmp/v3-release/snapshot.json
-      - name: Promote approved snapshot
-        id: promote
-        if: ${{ (inputs.promote || github.event_name == 'schedule') && steps.prepare.outputs.ready == 'true' }}
-        working-directory: production
-        run: |
+          (cd editorial && V3_AUTO_APPROVAL=0 python -m v3_core.delivery stage /tmp/v3-recheck.json)
+          cmp /tmp/v3-snapshot.json /tmp/v3-recheck.json
+          cd production
           git config user.name 'NavvyaSignal release bot'
           git config user.email 'actions@users.noreply.github.com'
           git restore --worktree --staged .
-          for file in navvyasignal-v2-starter/public/v3-approved/snapshot.json navvyasignal-v2-starter/public/v3-approved/snapshot.sha256; do
-            if ! git ls-files --error-unmatch "$file" >/dev/null 2>&1; then rm -f "$file"; fi
-          done 
-          RESULT=$(PYTHONPATH="$GITHUB_WORKSPACE" python -c 'import sys,os; sys.path.insert(0,os.environ["GITHUB_WORKSPACE"]); from pathlib import Path; from v3_core.promote_snapshot import promote; import subprocess; print(promote(Path("/tmp/v3-release/snapshot.json"), __import__("os").environ["PRODUCTION_HEAD"]))')
-          if [[ "$RESULT" =~ ^[0-9a-f]{40}$ ]]; then echo "commit=$RESULT" >> "$GITHUB_OUTPUT"; elif [[ "$RESULT" != None ]]; then exit 1; fi
-      - name: Check actual live snapshot before deployment
-        id: live
-        if: ${{ (inputs.promote || github.event_name == 'schedule') && steps.prepare.outputs.ready == 'true' }}
-        working-directory: production
-        run: |
-          python - <<'PY'
-          import urllib.request, pathlib, os, hashlib
-          expected=pathlib.Path('/tmp/v3-release/snapshot.json').read_bytes()
-          try:
-              with urllib.request.urlopen('https://navvyasignal.com/v3-approved/snapshot.json',timeout=20) as r:
-                  live=r.read(8000001)
-          except Exception:
-              live=b''
-          if hashlib.sha256(live).digest()!=hashlib.sha256(expected).digest():
-              with open(os.environ['GITHUB_OUTPUT'],'a') as f: f.write('deploy=true\n')
-          else: print('Approved snapshot already live')
-          PY
-          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-      - name: Request fenced deployment
-        if: ${{ steps.live.outputs.deploy == 'true' }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TARGET_COMMIT: ${{ steps.live.outputs.commit }}
-        run: |
-          git clone --branch main --single-branch "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git" /tmp/deploy-request
-          cd /tmp/deploy-request
-          git config user.name 'NavvyaSignal release bot'
-          git config user.email 'actions@users.noreply.github.com'
-          python -c 'import json,os,datetime; from pathlib import Path; Path("ops/site-code-publish-request.json").write_text(json.dumps(dict(action="publish-site-code-only",production_commit=os.environ["TARGET_COMMIT"],requested_at=datetime.datetime.now(datetime.timezone.utc).isoformat(),reason="Approved V3 snapshot promotion"),indent=2)+"\n")'
-          git add ops/site-code-publish-request.json
-          git commit -m 'Request fenced approved snapshot deployment'
-          git push origin HEAD:main
-          gh workflow run v2-site-code-publish.yml --repo "$GITHUB_REPOSITORY" --ref main
+          for path in navvyasignal-v2-starter/public/v3-approved/snapshot.{json,sha256}; do
+            if ! git ls-files --error-unmatch "$path" >/dev/null 2>&1; then rm -f -- "$path"; fi
+          done
+          PYTHONPATH="$GITHUB_WORKSPACE/editorial" python -c 'import os; from pathlib import Path; from v3_core.promote_snapshot import promote; promote(Path("/tmp/v3-snapshot.json"),os.environ["PRODUCTION_HEAD"])'
+          export TARGET_COMMIT=$(git rev-parse HEAD)
+          cd ../editorial
+          export PYTHONPATH="$GITHUB_WORKSPACE"
+          python -m v3_core.fenced_deploy
+      - name: Reconcile canonical article, sitemap and RSS delivery
+        working-directory: editorial
+        run: python -m v3_core.delivery reconcile /tmp/v3-snapshot.json
