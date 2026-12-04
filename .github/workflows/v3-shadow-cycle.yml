@@ -38,10 +38,21 @@ jobs:
       - run: |
           cd /tmp
           printf '%s  snapshot.json\n' "$(cat snapshot.sha256)" | sha256sum -c -
-      - name: Check public website endpoints
+      - name: Audit public site independently of editorial outcome
+        if: always()
         run: |
-          for route in / /insights /strategic-outlook /sitemap.xml; do
-            curl --fail --silent --show-error --max-time 30 "https://navvyasignal.com$route" -o /tmp/site-response
-            test -s /tmp/site-response
-            echo "Public endpoint reachable: $route"
-          done
+          python - <<'PY'
+          import urllib.request, re
+          routes=['/','/signals','/insights','/strategic-outlook','/watchlist','/sitemap.xml','/strategic-outlook/rss.xml','/strategic-outlook/sitemap.xml','/long-reads','/rss.xml','/publication-state']
+          failed=[]
+          for route in routes:
+              try:
+                  with urllib.request.urlopen('https://navvyasignal.com'+route,timeout=25) as r:
+                      body=r.read(8000000).decode('utf-8','replace')
+                      dates=sorted(set(re.findall(r'2026-\d{2}-\d{2}',body)),reverse=True)[:5]
+                      print(route,r.status,'bytes',len(body),'date markers',dates,'canonical',bool(re.search(r'rel="canonical"',body)),flush=True)
+              except Exception as e:
+                  failed.append(route)
+                  print(route,'FAILED',getattr(e,'code',type(e).__name__),flush=True)
+          if failed: raise SystemExit('Failed routes: '+', '.join(failed))
+          PY
