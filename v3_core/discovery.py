@@ -28,13 +28,23 @@ def main():
                     if urlsplit(response.geturl()).hostname not in hosts:
                         raise ValueError("Unexpected feed host")
                     items = ingest_rss(response.read(MAX_FEED_BYTES+1), publisher, hosts)
-                with conn.transaction():
-                    conn.execute("set local role navvyasignal_v3_ingest")
-                    for item in items[:5]:
-                        _, candidate = ingest_candidate(conn, [item], region, {theme})
-                        assert candidate.status == "manual_review"
-                        total += 1
-                print(publisher, "candidates processed:", min(len(items),5))
+                if not items:
+                    raise ValueError("Feed contains no eligible entries")
+                accepted=0
+                for item in items[:5]:
+                    try:
+                        with conn.transaction():
+                            conn.execute("set local role navvyasignal_v3_ingest")
+                            _, candidate = ingest_candidate(conn, [item], region, {theme})
+                            assert candidate.status == "manual_review"
+                        accepted += 1
+                    except Exception as exc:
+                        print("::warning::Candidate rejected",publisher,type(exc).__name__,flush=True)
+                total += accepted
+                if not accepted:
+                    raise ValueError("No eligible candidates persisted")
+                print(publisher, "candidates processed:", accepted)
+
             except Exception as exc:
                 print(publisher, 'source failed:', type(exc).__name__, getattr(exc, 'code', None), getattr(exc, 'sqlstate', None), flush=True)
                 failures += 1
