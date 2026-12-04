@@ -2,7 +2,7 @@ name: V3 integrated private editorial cycle
 on:
   push:
     branches: [architecture/v3-supabase-cutover]
-    paths: ['.github/workflows/v3-shadow-cycle.yml']
+    paths: ['.github/workflows/v3-shadow-cycle.yml', 'v3_core/**']
   workflow_dispatch:
 permissions:
   contents: read
