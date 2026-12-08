@@ -52,6 +52,55 @@ def fetch_entries():
         seen.add(cursor)
     raise ValueError("Notion pagination exceeded safety ceiling")
 
+
+def fetch_insights(token):
+    source = os.environ.get("NOTION_INSIGHTS_DATA_SOURCE_ID", "").strip()
+    if not source:
+        return []
+    entries, cursor, seen = {}, None, set()
+    kinds = {"paragraph","heading_1","heading_2","heading_3","bulleted_list_item","numbered_list_item","quote","callout"}
+    def txt(p, name):
+        prop = p.get(name, {})
+        return "".join(t.get("plain_text","") for t in prop.get("title",prop.get("rich_text",[])))
+    def sel(p,name):
+        return (p.get(name,{}).get("select") or {}).get("name","")
+    for _ in range(500):
+        payload = {"page_size":100,"filter":{"and":[{"property":"Ready to Post","checkbox":{"equals":True}},{"property":"Status","select":{"equals":"Approved"}}]}}
+        if cursor: payload["start_cursor"] = cursor
+        data = request("https://api.notion.com/v1/data_sources/"+source+"/query",payload,token)
+        for page in data["results"]:
+            p=page["properties"]
+            title,slug=txt(p,"Title"),txt(p,"Slug")
+            guard=" ".join([title,slug,txt(p,"Series"),txt(p,"Editorial Notes")])
+            if not title or not slug or not p.get("Ready to Post",{}).get("checkbox") or sel(p,"Status")!="Approved" or re.search(r"NS[- ]REI[- ]001|strategic[- ]outlook|\bHOLD\b|^\[TEST|^\[DUPLICATE",guard,re.I): continue
+            blocks, bc, bs = [], None, set()
+            for _ in range(500):
+                url="https://api.notion.com/v1/blocks/"+page["id"]+"/children?page_size=100"
+                if bc: url+="&start_cursor="+bc
+                batch=request(url,token=token)
+                for block in batch["results"]:
+                    kind=block["type"]
+                    if kind not in kinds: continue
+                    line="".join(t.get("plain_text","") for t in block.get(kind,{}).get("rich_text",[])).strip()
+                    if line: blocks.append([kind,line])
+                if not batch.get("has_more"): break
+                bc=batch.get("next_cursor")
+                if not bc or bc in bs: raise ValueError("Invalid Insights block pagination")
+                bs.add(bc)
+            else: raise ValueError("Insights block pagination exceeded safety ceiling")
+            if not blocks: raise ValueError("Approved insight has no publishable body")
+            values=[title,txt(p,"Subtitle / BLUF") or txt(p,"Meta Description"),txt(p,"Sources"),sel(p,"Category"),"Cross-Desk",False,None,None,False,"",None,page["created_time"],True,[],blocks]
+            entries[page["id"]]={"id":page["id"],"digest":hashlib.sha256(json.dumps(values,ensure_ascii=False,separators=(",",":")).encode()).hexdigest()}
+        if not data.get("has_more"): return list(entries.values())
+        cursor=data.get("next_cursor")
+        if not cursor or cursor in seen: raise ValueError("Invalid Insights pagination")
+        seen.add(cursor)
+    raise ValueError("Insights pagination exceeded safety ceiling")
+
+def legacy_entries(entries):
+    # V3 snapshot records are not Notion records. Compare only the legacy namespace.
+    return [e for e in entries if not re.fullmatch(r"signal-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", e["id"])]
+
 class PublicationTimeout(RuntimeError):
     """A build was accepted, but its public snapshot is still unverified."""
 
@@ -62,7 +111,7 @@ def wait_for_publication(current, timeout_seconds=600, poll_seconds=20):
         time.sleep(min(poll_seconds, max(0, deadline - time.monotonic())))
         try:
             live = request("https://navvyasignal.com/publication-state")
-            if live.get("version") == 1 and live.get("entries") == current:
+            if live.get("version") == 1 and legacy_entries(live.get("entries", [])) == current:
                 print("Production publication verified.", flush=True)
                 return
             last_state = "production snapshot still differs"
@@ -84,22 +133,45 @@ def report_failure(error):
         message = "Refresh failed (" + type(error).__name__ + "); publication is unverified."
     print("Publication refresh failed: " + message, file=sys.stderr)
 
-def main():
-    current = fetch_entries()
+def publish_approved_snapshot(current):
+    # Reuse the durable build receipt, not the editorial release entrypoint:
+    # no approval changes, desk prerequisites, ranking, model calls or messages.
+    try:
+        from pipeline import regional_release as release
+    except ImportError:
+        import regional_release as release
+    key = 'notion-refresh-v1/' + hashlib.sha256(json.dumps(current, sort_keys=True).encode()).hexdigest()
+    api = release.Notion()
+    ledger, state = api.ledger(key)
+    if state.get('phase') == 'verified':
+        # A previously published snapshot may legitimately be restored later.
+        # In-flight/ambiguous requests are deliberately never reset here.
+        state['phase'] = 'staging'
+        api.save_ledger(ledger, state)
+    release.publish_once(api, ledger, state)
+
+def main(approved_refresh=False):
+    current = sorted(fetch_entries() + fetch_insights(os.environ["NOTION_API_KEY"].strip()), key=lambda e: e["id"])
     deployed = request("https://navvyasignal.com/publication-state")
     if deployed.get("version") != 1 or not isinstance(deployed.get("entries"), list):
         raise ValueError("Deployed publication state is unavailable; no blind build triggered")
-    if current == deployed["entries"]:
+    if current == legacy_entries(deployed["entries"]):
         print("Approved public content matches production; no build needed.")
         return
     print("Approved public content differs from production.")
     if os.environ.get("DRY_RUN", "false").lower() == "true":
         print("Dry run: no build triggered.")
         return
-    raise RuntimeError("Direct refresh builds are retired. Use the daily release or explicit Now workflow")
+    if not approved_refresh:
+        raise RuntimeError("Direct refresh builds are retired without --approved-refresh. Use the dedicated approved-content refresh workflow")
+    publish_approved_snapshot(current)
 
 if __name__ == "__main__":
-    try: main()
+    import argparse
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--approved-refresh', action='store_true')
+    args = parser.parse_args()
+    try: main(approved_refresh=args.approved_refresh)
     except Exception as error:
         report_failure(error)
         sys.exit(1)
