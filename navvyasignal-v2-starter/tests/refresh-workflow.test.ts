@@ -24,7 +24,7 @@ test('half-hour refresh checks approved content with no AI or message credential
  assert.match(source,/V2_NETLIFY_BUILD_HOOK/);
  assert.doesNotMatch(source,/ANTHROPIC|GEMINI|GROQ|WHAPI|KIT_|regional_release.py|main.py|requirements.txt/);
  const script=read('pipeline/refresh_publication.py');
- assert.match(script,/release.publish_once\(api, ledger, state\)/);
+ assert.match(script,/release.publish_once\(api, ledger, state, approved_snapshot=current\)/);
  assert.doesNotMatch(script,/release.run\(/);
 });
 test('queue maintenance has no model approval or build path',()=>{
