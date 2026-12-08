@@ -1,0 +1,33 @@
+name: Insights read-only readiness
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/insights-readiness.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  readiness:
+    runs-on: ubuntu-latest
+    environment: v2-preview
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Verify approved Insights access
+        env:
+          NOTION_API_KEY: ${{ secrets.NOTION_API_KEY }}
+          NOTION_INSIGHTS_DATA_SOURCE_ID: '41c11486-b145-81ae-8704-000b814cf601'
+        run: |
+          python - <<'PY'
+          import os
+          from pipeline.refresh_publication import fetch_insights
+          token=os.environ['NOTION_API_KEY'].strip()
+          if not token: raise RuntimeError('Missing Notion token')
+          entries=fetch_insights(token)
+          if len({e['id'] for e in entries}) != len(entries):
+              raise RuntimeError('Duplicate approved Insights IDs')
+          print('Eligible approved Insights:',len(entries))
+          print('Read-only readiness complete; no build requested')
+          PY
