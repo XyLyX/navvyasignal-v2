@@ -38,3 +38,9 @@ class RoutineApprovalTests(unittest.TestCase):
     def test_synthesis_requires_editorial_approval(self):
         self.draft["format"] = "insight"
         self.assertFalse(self.eligible())
+
+    def test_us_statistical_release_routes(self):
+        self.assertTrue(self.eligible(url="https://www.bea.gov/news/2026/us-international-trade-goods-and-services-october-2026"))
+        self.assertTrue(self.eligible(url="https://www.bls.gov/news.release/cpi.nr0.htm"))
+        self.assertFalse(self.eligible(url="https://www.bea.gov/news/2026/agency-announcement"))
+        self.assertFalse(self.eligible(age=5, url="https://www.bls.gov/news.release/cpi.nr0.htm"))
