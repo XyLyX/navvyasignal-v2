@@ -66,11 +66,14 @@ jobs:
       - name: Assess production dependency vulnerabilities
         working-directory: recovery/navvyasignal-v2-starter
         run: |
-          npm audit fix --package-lock-only --ignore-scripts
+          npm audit fix --package-lock-only --ignore-scripts || true
+          npm pkg set 'overrides.postcss=>8.5.22'
+          npm install --package-lock-only --ignore-scripts
           npm ci
           npm audit --omit=dev --json
           npm test
           npx tsc --noEmit
+          V2_CI_STATIC_FIXTURE=1 CI=true V3_SNAPSHOT_ENABLED=0 npm run build
       - name: Preserve candidate dependency patch
         if: always()
         uses: actions/upload-artifact@v4
