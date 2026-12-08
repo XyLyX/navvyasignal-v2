@@ -1,6 +1,6 @@
 {
   "action": "refresh-approved-content",
   "no_ai": true,
-  "reason": "User requested immediate public website refresh; preserve approval gate",
-  "requested_at": "2026-12-03T23:20:00Z"
+  "reason": "Controlled single approved Insight acceptance after production merge 8e4f0b6c; preserve held content and verify public snapshot",
+  "expected_production_commit": "8e4f0b6c52fd92f1f033c14dd3f9d20e9aff343c"
 }
