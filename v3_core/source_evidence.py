@@ -1,13 +1,15 @@
-"""Fetch only validated official HTTPS hosts; never follow redirects."""
+"""Fetch official HTTPS sources; redirects remain restricted to publisher hosts."""
 from html.parser import HTMLParser
 from urllib.request import Request, build_opener, HTTPRedirectHandler
-from urllib.parse import urlsplit, urlunsplit
+from urllib.parse import urlsplit, quote, urlunsplit
 from urllib.error import HTTPError, URLError
 from time import sleep
 from .draft_contract import Evidence
 from .policy import canonical_url
 
 from subprocess import run
+from urllib.error import HTTPError, URLError
+from time import sleep
 from urllib.parse import urljoin
 
 FEEDS = (
@@ -120,9 +122,9 @@ def fetch_evidence(url):
     url = checked_url(url, HOSTS)
     publisher_hosts = next(feed[4] for feed in FEEDS if urlsplit(url).hostname in feed[4])
     raw, kind, charset = fetch_public_source(url, publisher_hosts, MAX_BYTES)
-    if kind == "application/pdf" and raw.startswith(b"%PDF-"):
+    if raw.startswith(b"%PDF-"):
         text = pdf_text(raw)
-    elif kind == "text/html":
+    elif kind in ("text/html", "application/xhtml+xml"):
         parser = Paragraphs()
         parser.feed(raw.decode(charset or "utf-8", errors="replace"))
         text = " ".join(parser.parts)
