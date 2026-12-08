@@ -146,7 +146,7 @@ def discover_pass(editor, prompt, required_source, now, checklist):
             '\nFIRST search must be site:'+required_source+' with the cutoff date and this pass theme.'
             '\nUse the RSS article URLs as leads. Read dated sources; do not invent dates.'
             '\nReturn no candidates if none can be supported. Preserve all source_checks.')
-        with editor.client.messages.stream(model='claude-sonnet-4-5', max_tokens=6000,
+        with editor.client.messages.stream(model='claude-sonnet-4-6', max_tokens=6000,
                 tools=[{'type':'web_search_20250305','name':'web_search','max_uses':4}],
                 messages=[{'role':'user','content':prompt+correction}]) as stream:
             response = stream.get_final_message()
