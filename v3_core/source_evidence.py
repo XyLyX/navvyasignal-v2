@@ -1,15 +1,13 @@
 """Fetch official HTTPS sources; redirects remain restricted to publisher hosts."""
 from html.parser import HTMLParser
 from urllib.request import Request, build_opener, HTTPRedirectHandler
-from urllib.parse import urlsplit, quote, urlunsplit, urlunsplit
+from urllib.parse import urlsplit, quote, urlunsplit
 from urllib.error import HTTPError, URLError
 from time import sleep
 from .draft_contract import Evidence
 from .policy import canonical_url
 
 from subprocess import run
-from urllib.error import HTTPError, URLError
-from time import sleep
 from urllib.parse import urljoin
 
 FEEDS = (
@@ -56,6 +54,15 @@ class SourceRedirect(HTTPRedirectHandler):
 
 
 def fetch_public_source(url, hosts, limit):
+    checked_url(url, hosts)
+    parsed = urlsplit(url)
+    if parsed.hostname in {'www.sebi.gov.in', 'sebi.gov.in'}:
+        for prefix in ('/https:/www.sebi.gov.in/', '/https:/sebi.gov.in/', '/https://www.sebi.gov.in/', '/https://sebi.gov.in/'):
+            if parsed.path.startswith(prefix):
+                parsed = parsed._replace(path='/' + parsed.path[len(prefix):])
+                break
+    url = urlunsplit(parsed._replace(path=quote(parsed.path, safe="/%:@!    checked_url(url, hosts)
+    # Canonical identity'()*+,;=-._~")))
     checked_url(url, hosts)
     # Canonical identity removes trailing slashes, but some official servers
     # require them for retrieval. Keep identity stable and retry only on the
