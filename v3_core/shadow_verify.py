@@ -16,14 +16,15 @@ def main():
                 join editorial_v3.stories s on s.id=r.story_id
                 where not editorial_v3.is_held(s.headline,r.body)
                 and not exists(select 1 from editorial_v3.assessments a where a.revision_id=r.id
-                    and (a.evidence ? 'publication_risk' or a.decision in ('rejected','auto_eligible')
+                    and ((a.evidence ? 'publication_risk' and a.policy_version=%s) or a.decision in ('rejected','auto_eligible')
                          or not exists (select 1 from editorial_v3.sources u where u.story_id=s.id
-                             and starts_with(u.canonical_url,'https://ec.europa.eu/eurostat/web/products-euro-indicators/w/')
+                             and (starts_with(u.canonical_url,'https://ec.europa.eu/eurostat/web/products-euro-indicators/w/') or starts_with(u.canonical_url,'https://www.bea.gov/news/') or starts_with(u.canonical_url,'https://www.bls.gov/news.release/'))
                              and u.source_published_at between now()-interval '4 days' and now())))
+                and not exists(select 1 from editorial_v3.approvals p where p.revision_id=r.id)
                 and not exists(select 1 from editorial_v3.exclusions e where e.event_fingerprint=s.event_fingerprint)
                 and not exists(select 1 from editorial_v3.revisions n where n.story_id=s.id and n.version>r.version)
                 and (%s::text is null or s.region=%s) and s.format=%s
-                order by r.created_at desc,r.id limit 1""",(region,region,format_name)).fetchone()
+                order by r.created_at desc,r.id limit 1""",(RULE_VERSION,region,region,format_name)).fetchone()
             if not row:
                 print("No pending revision")
                 return
