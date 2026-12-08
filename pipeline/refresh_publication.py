@@ -151,7 +151,7 @@ def publish_approved_snapshot(current):
     release.publish_once(api, ledger, state)
 
 def main(approved_refresh=False):
-    current = sorted(fetch_entries() + fetch_insights(os.environ["NOTION_API_KEY"].strip()), key=lambda e: e["id"])
+    current = sorted(fetch_entries() + fetch_insights(os.environ.get("NOTION_API_KEY", "").strip()), key=lambda e: e["id"])
     deployed = request("https://navvyasignal.com/publication-state")
     if deployed.get("version") != 1 or not isinstance(deployed.get("entries"), list):
         raise ValueError("Deployed publication state is unavailable; no blind build triggered")
