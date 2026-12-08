@@ -223,7 +223,8 @@ function releaseEdition(note: string): string | undefined {
 export async function getApprovedInsights(depsIn: NotionDeps = {}): Promise<Story[]> {
  const deps = resolveDeps(depsIn), creds = credentials(deps.env);
  if (typeof creds === 'string') return [];
- const source = deps.env.NOTION_INSIGHTS_DATA_SOURCE_ID || '41c11486-b145-81ae-8704-000b814cf601';
+ const source = deps.env.NOTION_INSIGHTS_DATA_SOURCE_ID;
+ if (!source) return [];
  const result = new Map<string, Story>(), seen = new Set<string>();
  let cursor: string | undefined;
  for (let i=0;i<MAX_NOTION_PAGES;i++) {
@@ -238,7 +239,7 @@ export async function getApprovedInsights(depsIn: NotionDeps = {}): Promise<Stor
    if (!title || !slug || p['Ready to Post']?.checkbox!==true || select(p.Status)!=='Approved' || /NS[- ]REI[- ]001|strategic[- ]outlook|\bHOLD\b|^\[TEST|^\[DUPLICATE/i.test(guard)) continue;
    const blocks=await getLongReadBlocks(page.id,deps);
    if (!blocks.length) throw new Error('Approved insight has no publishable body: '+page.id);
-   result.set(page.id,{id:page.id,title,brief:text(p['Subtitle / BLUF'])||text(p['Meta Description']),body:blocks.map(b=>b.text).join('\n\n'),category:select(p.Category),contentType:'Cross-Desk',today:false,homepageDate:null,homepagePriority:null,watchlist:false,watchStatus:'',nextReview:null,createdAt:page.created_time,ready:true,coverageThemes:[],longReadBlocks:blocks});
+   result.set(page.id,{id:page.id,title,brief:text(p['Subtitle / BLUF'])||text(p['Meta Description']),body:text(p.Sources),category:select(p.Category),contentType:'Cross-Desk',today:false,homepageDate:null,homepagePriority:null,watchlist:false,watchStatus:'',nextReview:null,createdAt:page.created_time,ready:true,coverageThemes:[],longReadBlocks:blocks});
   }
   if (!data.has_more) return [...result.values()];
   if (!data.next_cursor || seen.has(data.next_cursor)) throw new Error('Invalid Insights pagination');
