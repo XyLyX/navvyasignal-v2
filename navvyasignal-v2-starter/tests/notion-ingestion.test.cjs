@@ -170,3 +170,17 @@ test('long reads use structured editorial blocks once and drop known website boi
     ],
   });
 });
+
+test('approved Insights ingestion excludes held research and includes article blocks', async () => {
+ const id='3e711486-b145-8000-0000-000000000001';
+ const insight=(id,title,slug,status='Approved')=>({id,created_time:'2026-12-01T00:00:00Z',properties:{Title:{title:[{plain_text:title}]},Slug:{rich_text:[{plain_text:slug}]},Status:{select:{name:status}},'Ready to Post':{checkbox:true}}});
+ const fetchImpl=async url=>{
+  if(url.includes('/blocks/')) return R(200,{results:[{type:'paragraph',paragraph:{rich_text:[{plain_text:'Approved article body'}]}}],has_more:false});
+  if(url.includes('/insights/query')) return R(200,{results:[insight(id,'Approved article','approved-article'),insight('held','NS-REI-001','ns-rei-001'),insight('draft','Draft article','draft','Draft')],has_more:false});
+  return R(200,{results:[],has_more:false});
+ };
+ const stories=await getStories({env:{...TOKEN_ENV,NOTION_INSIGHTS_DATA_SOURCE_ID:'insights'},fetchImpl});
+ assert.equal(stories.length,1);
+ assert.equal(stories[0].id,id);
+ assert.equal(stories[0].longReadBlocks[0].text,'Approved article body');
+});
