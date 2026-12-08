@@ -69,6 +69,8 @@ def fetch_insights(token):
         if cursor: payload["start_cursor"] = cursor
         data = request("https://api.notion.com/v1/data_sources/"+source+"/query",payload,token)
         for page in data["results"]:
+            pilot=os.environ.get("NOTION_INSIGHTS_PILOT_ID","").replace("-","")
+            if pilot and page["id"].replace("-","") != pilot: continue
             p=page["properties"]
             title,slug=txt(p,"Title"),txt(p,"Slug")
             guard=" ".join([title,slug,txt(p,"Series"),txt(p,"Editorial Notes")])
