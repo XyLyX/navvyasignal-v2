@@ -1,7 +1,7 @@
 """Fetch official HTTPS sources; redirects remain restricted to publisher hosts."""
 from html.parser import HTMLParser
 from urllib.request import Request, build_opener, HTTPRedirectHandler
-from urllib.parse import urlsplit, quote, urlunsplit
+from urllib.parse import urlsplit, quote, urlunsplit, urlunsplit
 from urllib.error import HTTPError, URLError
 from time import sleep
 from .draft_contract import Evidence
