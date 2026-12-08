@@ -70,7 +70,7 @@ class RefreshTests(unittest.TestCase):
             api.ledger.return_value = ({'id': 'receipt'}, state)
             with patch.object(release, 'Notion', return_value=api), patch.object(release, 'publish_once') as publish, patch.object(release, 'run') as editorial:
                 refresh.publish_approved_snapshot([{'id': 'approved', 'digest': 'new'}])
-                publish.assert_called_once_with(api, {'id': 'receipt'}, state)
+                publish.assert_called_once_with(api, {'id': 'receipt'}, state, approved_snapshot=[{'id': 'approved', 'digest': 'new'}])
                 editorial.assert_not_called()
                 api.patch.assert_not_called()
                 api.ensure_schema.assert_not_called()
