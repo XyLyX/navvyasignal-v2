@@ -34,3 +34,32 @@ jobs:
           print('Eligible approved Insights:',len(entries))
           print('Read-only readiness complete; no build requested')
           PY
+      - uses: actions/checkout@v4
+        with:
+          ref: fix/approved-insights-publication
+          path: recovery
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Compare live Python and website Insights hashes
+        env:
+          NOTION_API_KEY: ${{ secrets.NOTION_API_KEY }}
+          NOTION_TOKEN: ${{ secrets.NOTION_API_KEY }}
+          NOTION_DATA_SOURCE_ID: '35b11486-b145-80ac-891f-000bd4c62627'
+          NOTION_INSIGHTS_DATA_SOURCE_ID: '41c11486-b145-81ae-8704-000b814cf601'
+          V3_SNAPSHOT_ENABLED: '0'
+        run: |
+          python -c 'import os,json; from pipeline.refresh_publication import fetch_insights; print(json.dumps(fetch_insights(os.environ["NOTION_API_KEY"])))' > "$RUNNER_TEMP/insights-python.json"
+          cd recovery/navvyasignal-v2-starter
+          npm ci
+          node --input-type=module --experimental-strip-types - <<'JS'
+          import { getApprovedInsights } from './src/lib/notion.ts';
+          import { createHash } from 'node:crypto';
+          import { readFileSync } from 'node:fs';
+          import assert from 'node:assert/strict';
+          const stories=await getApprovedInsights();
+          const entries=stories.map(s=>({id:s.id,digest:createHash('sha256').update(JSON.stringify([s.title,s.brief,s.body,s.category,s.contentType,s.today,s.homepageDate,s.homepagePriority,s.watchlist,s.watchStatus,s.nextReview,s.createdAt,s.ready,s.coverageThemes,s.longReadBlocks.map(b=>[b.kind,b.text])])).digest('hex')}));
+          const sort=a=>a.sort((x,y)=>x.id.localeCompare(y.id));
+          assert.deepEqual(sort(entries),sort(JSON.parse(readFileSync(process.env.RUNNER_TEMP+'/insights-python.json','utf8'))));
+          console.log('Live Insights digest parity passed:',entries.length);
+          JS
