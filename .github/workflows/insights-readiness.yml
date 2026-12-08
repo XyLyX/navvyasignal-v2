@@ -25,6 +25,9 @@ jobs:
           from pipeline.refresh_publication import fetch_insights
           token=os.environ['NOTION_API_KEY'].strip()
           if not token: raise RuntimeError('Missing Notion token')
+          from pipeline.refresh_publication import request
+          identity=request('https://api.notion.com/v1/users/me',token=token)
+          print('Notion integration name:',identity.get('name','unknown'))
           entries=fetch_insights(token)
           if len({e['id'] for e in entries}) != len(entries):
               raise RuntimeError('Duplicate approved Insights IDs')
