@@ -1,6 +1,7 @@
 """One private draft per invocation. No publication or approval."""
 import os,json,urllib.request
 from subprocess import SubprocessError
+from http.client import InvalidURL
 import psycopg
 from .source_evidence import fetch_evidence
 from .draft_contract import validate_draft
@@ -67,7 +68,7 @@ def main():
             try:
                 evidence=fetch_evidence(url)
                 break
-            except (OSError, ValueError, SubprocessError) as exc:
+            except (OSError, ValueError, SubprocessError, InvalidURL) as exc:
                 print("::warning::Evidence unavailable for candidate",sid,type(exc).__name__,getattr(exc,"code",""),flush=True)
         else:
             print("::warning::No retrievable evidence among pending candidates")
