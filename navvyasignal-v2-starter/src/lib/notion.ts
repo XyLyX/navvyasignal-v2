@@ -123,6 +123,10 @@ export async function getStories(depsIn: NotionDeps = {}):Promise<Story[]> {
   if (seenCursors.has(data.next_cursor)) throw new Error('V2 Notion read aborted: pagination cursor repeated.');
   seenCursors.add(data.next_cursor); cursor = data.next_cursor;
  }
+ for (const story of await getApprovedInsights(deps)) {
+  if (byId.has(story.id)) throw new Error('Insights/legacy story collision');
+  byId.set(story.id,story);
+ }
  for (const story of readV3Snapshot(deps.env)) {
   if (byId.has(story.id)) throw new Error('V3/legacy story collision');
   byId.set(story.id,story);
