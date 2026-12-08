@@ -1,6 +1,6 @@
 {
   "action": "refresh-approved-content",
   "no_ai": true,
-  "reason": "Controlled single approved Insight acceptance after production merge 8e4f0b6c; preserve held content and verify public snapshot",
+  "reason": "Retry controlled pilot after complete snapshot handoff regression validation",
   "expected_production_commit": "8e4f0b6c52fd92f1f033c14dd3f9d20e9aff343c"
 }
