@@ -198,12 +198,12 @@ def select_homepage(api, edition):
     return [p['id'] for p in candidates]
 
 
-def publish_once(api, ledger, state, force_build=False):
+def publish_once(api, ledger, state, force_build=False, approved_snapshot=None):
     try:
         from pipeline import refresh_publication as refresh
     except ImportError:
         import refresh_publication as refresh
-    current = refresh.fetch_entries()
+    current = approved_snapshot if approved_snapshot is not None else sorted(refresh.fetch_entries() + refresh.fetch_insights(os.environ.get('NOTION_API_KEY', '').strip()), key=lambda e: e['id'])
     live = refresh.request('https://navvyasignal.com/publication-state')
     if live.get('version') != 1 or not isinstance(live.get('entries'),list):
         raise RuntimeError('Invalid production snapshot; no blind build')
