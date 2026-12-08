@@ -61,7 +61,8 @@ def fetch_public_source(url, hosts, limit):
             if parsed.path.startswith(prefix):
                 parsed = parsed._replace(path='/' + parsed.path[len(prefix):])
                 break
-    url = urlunsplit(parsed._replace(path=quote(parsed.path, safe="/%:@!    checked_url(url, hosts)
+    url = urlunsplit(parsed._replace(path=quote(parsed.path, safe="/%:@")))
+    checked_url(url, hosts)
     # Canonical identity'()*+,;=-._~")))
     checked_url(url, hosts)
     # Canonical identity removes trailing slashes, but some official servers
