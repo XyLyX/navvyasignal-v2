@@ -1,0 +1,40 @@
+name: Apply validated Insights dependency lock
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/apply-validated-insights-lock.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: fix/approved-insights-publication
+      - uses: actions/download-artifact@v4
+        with:
+          name: candidate-dependency-lock
+          run-id: 48180919248
+          github-token: ${{ github.token }}
+          path: validated-lock
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Apply and verify exact candidate
+        run: |
+          test "$(git rev-parse HEAD)" = fab540d5ffb859ea0f75591653d000339f3eb0df
+          cp validated-lock/package*.json navvyasignal-v2-starter/
+          cd navvyasignal-v2-starter
+          npm ci
+          npm audit --omit=dev
+          npm test
+          npx tsc --noEmit
+          V2_CI_STATIC_FIXTURE=1 CI=true V3_SNAPSHOT_ENABLED=0 npm run build
+          cd ..
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add navvyasignal-v2-starter/package.json navvyasignal-v2-starter/package-lock.json
+          git commit -m 'Apply validated zero-advisory dependency lock'
+          git push origin HEAD:fix/approved-insights-publication
