@@ -3,8 +3,10 @@ import re
 from datetime import datetime, timedelta, timezone
 from urllib.parse import urlsplit
 
-RULE_VERSION = "routine-statistics-v1"
+RULE_VERSION = "routine-statistics-v2"
 ALLOWLIST = {
+    "www.bea.gov": re.compile(r"^/news/\d{4}/(?:us-international-trade-goods-and-services|gross-domestic-product|personal-income-and-outlays)[a-z0-9-]*/?$"),
+    "www.bls.gov": re.compile(r"^/news\.release/(?:cpi|ppi|empsit|realer|prod2|eci)\.nr0\.htm$"),
     "ec.europa.eu": re.compile(r"^/eurostat/web/products-euro-indicators/w/\d+-\d{8}-[a-z]+/?$"),
 }
 RISK = re.compile(
