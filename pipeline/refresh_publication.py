@@ -150,7 +150,7 @@ def publish_approved_snapshot(current):
         # In-flight/ambiguous requests are deliberately never reset here.
         state['phase'] = 'staging'
         api.save_ledger(ledger, state)
-    release.publish_once(api, ledger, state)
+    release.publish_once(api, ledger, state, approved_snapshot=current)
 
 def main(approved_refresh=False):
     current = sorted(fetch_entries() + fetch_insights(os.environ.get("NOTION_API_KEY", "").strip()), key=lambda e: e["id"])
