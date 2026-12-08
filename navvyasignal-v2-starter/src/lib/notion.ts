@@ -223,7 +223,7 @@ function releaseEdition(note: string): string | undefined {
 export async function getApprovedInsights(depsIn: NotionDeps = {}): Promise<Story[]> {
  const deps = resolveDeps(depsIn), creds = credentials(deps.env);
  if (typeof creds === 'string') return [];
- const source = deps.env.NOTION_INSIGHTS_DATA_SOURCE_ID;
+ const source = deps.env.NOTION_INSIGHTS_DATA_SOURCE_ID || (deps.env.NETLIFY === 'true' ? '41c11486-b145-81ae-8704-000b814cf601' : undefined);
  if (!source) return [];
  const result = new Map<string, Story>(), seen = new Set<string>();
  let cursor: string | undefined;
