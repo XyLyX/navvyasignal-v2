@@ -40,7 +40,8 @@ def ingest_rss(xml_bytes: bytes, publisher: str, allowed_hosts: frozenset[str],
             if name == "title":
                 title = (child.text or "").strip()
             elif name == "link":
-                url = (child.attrib.get("href") or child.text or "").strip()
+                if child.attrib.get("rel", "alternate") == "alternate":
+                    url = (child.attrib.get("href") or child.text or "").strip()
             elif name in {"pubDate", "published", "updated"}:
                 pubdate = (child.text or "").strip()
         if not title or not url:
@@ -50,7 +51,7 @@ def ingest_rss(xml_bytes: bytes, publisher: str, allowed_hosts: frozenset[str],
         except ValueError:
             continue
         host = (urlsplit(url).hostname or "").lower()
-        if host not in allowed_hosts:
+        if host not in allowed_hosts or urlsplit(url).scheme != "https":
             continue
         if url in seen:
             continue
