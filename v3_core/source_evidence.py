@@ -1,7 +1,9 @@
 """Fetch only validated official HTTPS hosts; never follow redirects."""
 from html.parser import HTMLParser
 from urllib.request import Request, build_opener, HTTPRedirectHandler
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, urlunsplit
+from urllib.error import HTTPError, URLError
+from time import sleep
 from .draft_contract import Evidence
 from .policy import canonical_url
 
@@ -53,12 +55,34 @@ class SourceRedirect(HTTPRedirectHandler):
 
 def fetch_public_source(url, hosts, limit):
     checked_url(url, hosts)
-    request = Request(url, headers={"User-Agent": "NavvyaSignal source reader/3.0"})
-    with build_opener(SourceRedirect(hosts)).open(request, timeout=12) as response:
-        raw = response.read(limit + 1)
-        if len(raw) > limit:
-            raise ValueError("Source exceeds size limit")
-        return raw, response.headers.get_content_type(), response.headers.get_content_charset()
+    # Canonical identity removes trailing slashes, but some official servers
+    # require them for retrieval. Keep identity stable and retry only on the
+    # same validated publisher host.
+    parsed = urlsplit(url)
+    alternate = urlunsplit(parsed._replace(path=parsed.path.rstrip("/") + "/"))
+    retry_slash = False
+    for attempt in range(3):
+        target = alternate if attempt == 1 and retry_slash else url
+        checked_url(target, hosts)
+        request = Request(target, headers={"User-Agent": "NavvyaSignal source reader/3.0"})
+        try:
+            with build_opener(SourceRedirect(hosts)).open(request, timeout=12) as response:
+                raw = response.read(limit + 1)
+                if len(raw) > limit:
+                    raise ValueError("Source exceeds size limit")
+                return raw, response.headers.get_content_type(), response.headers.get_content_charset()
+        except HTTPError as exc:
+            if attempt == 0 and exc.code == 404 and alternate != url:
+                retry_slash = True
+                continue
+            if exc.code not in (429, 500, 502, 503, 504) or attempt == 2:
+                raise
+        except (URLError, TimeoutError):
+            if attempt == 2:
+                raise
+        retry_slash = False
+        sleep(1 + attempt)
+
 
 
 class Paragraphs(HTMLParser):
