@@ -94,5 +94,5 @@ if __name__=="__main__":
     try:
         main()
     except Exception as exc:
-        print("Draft pilot failed:",type(exc).__name__,getattr(exc,"code",None),getattr(exc,"sqlstate",None))
+        print("Draft pilot failed:",type(exc).__name__,getattr(exc,"code",None),getattr(exc,"sqlstate",None), str(exc)[:300] if isinstance(exc, ValueError) else "")
         raise SystemExit(1) from None
