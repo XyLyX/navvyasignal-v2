@@ -13,12 +13,10 @@ export async function generateMetadata({params}: {params: Promise<{id:string}>})
  const story=v2ArticleRoutes(await getStories()).find(s=>s.id===id);
  return story ? {title:story.title,description:story.brief.slice(0,160),alternates:{canonical:'/signals/'+encodeURIComponent(id)},openGraph:{type:'article',title:story.title,publishedTime:story.createdAt}} : {};
 }
-export const dynamicParams = false;
+export const dynamicParams = true;
+export const revalidate = 900;
 
-export async function generateStaticParams() {
-  const stories = await getStories();
-  return v2ArticleRoutes(stories).map(story => ({ id: story.id }));
-}
+export async function generateStaticParams() { return []; }
 
 export default async function LegacySignal({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
