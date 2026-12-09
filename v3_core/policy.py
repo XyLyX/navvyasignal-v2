@@ -41,6 +41,8 @@ def canonical_url(url: str) -> str:
     query = urlencode(sorted((k, v) for k, v in parse_qsl(p.query, keep_blank_values=True)
                              if k.lower() not in TRACKING and not k.lower().startswith("utm_")))
     path = re.sub(r"/+", "/", p.path or "/")
+    if p.hostname in {"sebi.gov.in", "www.sebi.gov.in"}:
+        path = re.sub(r"^/https:/(?:www\.)?sebi[.]gov[.]in/", "/", path)
     return urlunsplit((p.scheme.lower(), p.netloc.lower(), path.rstrip("/") or "/", query, ""))
 
 def fingerprint(headline: str, source_urls: tuple[str, ...]) -> str:
