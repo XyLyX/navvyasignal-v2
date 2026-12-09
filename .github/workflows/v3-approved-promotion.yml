@@ -1,10 +1,7 @@
 name: V3 scheduled editorial and publication
 on:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/v3-approved-promotion.yml']
   schedule:
-    - cron: '8,38 * * * *'
+    - cron: '0 1 * * *'
   workflow_dispatch:
     inputs:
       promote:
@@ -23,7 +20,7 @@ jobs:
   editorial:
     if: github.repository == 'XyLyX/navvyasignal-v2'
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
         with:
