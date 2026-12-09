@@ -69,8 +69,6 @@ def fetch_public_source(url, hosts, limit):
                 break
     url = urlunsplit(parsed._replace(path=quote(parsed.path, safe="/%:@")))
     checked_url(url, hosts)
-    # Canonical identity'()*+,;=-._~")))
-    checked_url(url, hosts)
     # Canonical identity removes trailing slashes, but some official servers
     # require them for retrieval. Keep identity stable and retry only on the
     # same validated publisher host.
@@ -105,10 +103,15 @@ class Paragraphs(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
         self.active = False
+        self.excluded = []
         self.parts = []
         self.documents = []
 
     def handle_starttag(self, tag, attrs):
+        if tag in ("nav", "footer", "aside", "script", "style", "header"):
+            self.excluded.append(tag)
+        if self.excluded:
+            return
         if tag in ("p", "h1", "h2", "li"):
             self.active = True
         if tag == "a":
@@ -117,12 +120,16 @@ class Paragraphs(HTMLParser):
                 self.documents.append(href)
 
     def handle_endtag(self, tag):
+        if self.excluded:
+            if tag == self.excluded[-1]:
+                self.excluded.pop()
+            return
         if tag in ("p", "h1", "h2", "li"):
             self.active = False
             self.parts.append("\n")
 
     def handle_data(self, data):
-        if self.active:
+        if self.active and not self.excluded:
             self.parts.append(data)
 
 
@@ -137,6 +144,9 @@ def fetch_evidence(url):
     host = urlsplit(url).hostname
     domain = host.removeprefix("www.")
     publisher_hosts = next((feed[4] for feed in FEEDS if host in feed[4]), frozenset({domain, "www." + domain}))
+    parsed = urlsplit(url)
+    if parsed.path.rstrip("/") in ("", "/news", "/en", "/en/news", "/media", "/latest", "/world", "/news/world"):
+        raise ValueError("Listing or homepage is not article evidence")
     raw, kind, charset = fetch_public_source(url, publisher_hosts, MAX_BYTES)
     if raw.startswith(b"%PDF-"):
         text = pdf_text(raw)
