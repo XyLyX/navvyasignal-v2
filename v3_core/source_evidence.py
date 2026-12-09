@@ -31,6 +31,10 @@ FEEDS = (
      frozenset({"centralbank.ae", "www.centralbank.ae"}), r"^/en/news-and-publications/news-and-insights/press-release/[^/]+/?$"),
     ("Dubai Media Office", "https://www.mediaoffice.ae/en/", "uae_middle_east", "business",
      frozenset({"mediaoffice.ae", "www.mediaoffice.ae"}), r"^/en/news/\d{4}/[^/]+/\d{2}-\d{2}/[^/]+/?$"),
+    ("BBC India", "https://feeds.bbci.co.uk/news/world/asia/india/rss.xml", "india_subcontinent", "business",
+     frozenset({"feeds.bbci.co.uk", "www.bbc.com", "www.bbc.co.uk", "bbc.com", "bbc.co.uk"}), None),
+    ("BBC Middle East", "https://feeds.bbci.co.uk/news/world/middle_east/rss.xml", "uae_middle_east", "business",
+     frozenset({"feeds.bbci.co.uk", "www.bbc.com", "www.bbc.co.uk", "bbc.com", "bbc.co.uk"}), None),
 )
 HOSTS = frozenset(host for feed in FEEDS for host in feed[4])
 MAX_BYTES = 3_000_000
