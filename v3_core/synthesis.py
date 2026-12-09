@@ -1,5 +1,5 @@
 """Draft cross-desk formats from recently verified, attributable reporting."""
-from datetime import datetime
+from datetime import datetime, timedelta
 from hashlib import sha256
 import json
 import os
@@ -79,11 +79,11 @@ def synthesize(conn, rows, format_name, period, minimum):
             return
         evidence = [item for _, item in selected]
         context = [{"headline": row[2], "url": item.url, "source_text": item.excerpt[:10500]} for row, item in selected]
-        size = "5 to 8 paragraphs, 300 to 500 words" if format_name == "insight" else "9 to 15 paragraphs, 650 to 1050 words"
-        draft = request_draft(DRAFT_RULES + " Write " + size + ".", context, evidence, max_tokens=5500)
+        size = {"insight":"5 to 8 paragraphs, 300 to 500 words","briefing":"4 to 8 paragraphs, 350 to 600 words","long_read":"9 to 15 paragraphs, 650 to 1050 words"}[format_name]
+        draft = request_draft(DRAFT_RULES + " Reporting period: " + period + ". Write " + size + ".", context, evidence, max_tokens=5500)
         claims = draft["claims"]
         word_count = sum(len(claim["text"].split()) for claim in claims)
-        min_words, min_claims = (280, 5) if format_name == "insight" else (600, 9)
+        min_words, min_claims = {"insight":(280,5),"briefing":(320,4),"long_read":(600,9)}[format_name]
         if word_count < min_words or len(claims) < min_claims or (
                 set(url for claim in claims for url in claim["sources"]) != set(item.url for item in evidence)):
             raise ValueError("Synthesis did not meet length and coverage requirements")
@@ -110,6 +110,11 @@ def main():
     now = datetime.now(ZoneInfo("Asia/Dubai"))
     periods = (("insight", now.date().isoformat(), 2),
                ("long_read", now.strftime("%G-W%V"), 3))
+    monday = now.date() - timedelta(days=now.weekday())
+    start = monday - timedelta(days=7)
+    end = monday - timedelta(days=1)
+    weekly = [row for row in rows if row[5] is not None and start <= row[5].astimezone(ZoneInfo("Asia/Dubai")).date() <= end]
+    periods += (("briefing", f"{start}/{end}", 3),)
     failed = False
     with psycopg.connect(os.environ["DATABASE_URL"], sslmode="require", connect_timeout=15) as conn:
         for format_name, period, minimum in periods:
