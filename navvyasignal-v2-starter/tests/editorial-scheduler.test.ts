@@ -4,7 +4,7 @@ import {dueJobs,dispatchOnce,schedulerActive,slots} from '../src/lib/editorial-s
 const researchJobs = (now:Date,start:string) => dueJobs(now,start).filter(j=>j.runType!=='approved_refresh');
 test('four regional desks, editorial preparation, one release and one send at exact Dubai times',()=>{
  assert.deepEqual(slots().map(s=>[s.runType,(s.utcHour+4)%24,s.minute]),[
- ['north_america',2,30],['europe',4,0],['india_subcontinent',5,30],['uae_middle_east',7,0],['editorial_formats',8,0],['daily_release',9,0],['compile_send',10,0]]);
+ ['uae_middle_east',7,0],['india_subcontinent',5,30],['north_america',2,30],['europe',4,0],['editorial_formats',8,0],['daily_release',9,0],['compile_send',10,0]]);
 });
 test('North America crosses UTC day with correct Dubai edition',()=>{
  const jobs=researchJobs(new Date('2026-10-02T22:35:00Z'),'2026-10-02T00:00:00Z');
