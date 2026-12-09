@@ -3,11 +3,6 @@ name: V2 editorial pipeline
 # Scheduled jobs run only from the default branch. Research and site publication
 # have separate gates; email/WhatsApp use the isolated V2 daily send workflow.
 on:
-  schedule:
-    - cron: '30 22 * * *' # 02:30 Dubai North America
-    - cron: '0 0 * * *'   # 04:00 Europe
-    - cron: '30 1 * * *'  # 05:30 India & Subcontinent
-    - cron: '0 3 * * *'   # 07:00 UAE & Middle East
   workflow_dispatch:
     inputs:
       run_type:
