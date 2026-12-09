@@ -6,6 +6,7 @@ import psycopg
 from .legacy_discovery import discover, SOURCES
 from .scout import SourceItem
 from .storage import ingest_candidate
+from .analyst import THEMES
 from .source_evidence import checked_url, HOSTS
 
 class SearchEditor:
@@ -18,10 +19,14 @@ class SearchEditor:
 
 def recover(conn):
     editor = SearchEditor()
-    for region, domains in SOURCES.items():
+    for region in ("india_subcontinent", "uae_middle_east", "north_america", "europe"):
+        domains = SOURCES[region]
         audit = discover(editor, region)
         observed = {url for p in audit["passes"] for url in p.get("result_urls", [])}
+        accepted = 0
         for candidate in audit["candidates"]:
+            theme = str(candidate.get("theme", "")).lower().replace(" ", "_").replace("-", "_")
+            theme = theme if theme in THEMES else "business"
             for source in candidate["sources"]:
                 url = source["url"]
                 if url not in observed or (urlsplit(url).hostname or "").removeprefix("www.") not in domains:
@@ -32,9 +37,12 @@ def recover(conn):
                                       datetime.now(timezone.utc).isoformat(), source["published_at"])
                     with conn.transaction():
                         conn.execute("set local role navvyasignal_v3_ingest")
-                        ingest_candidate(conn, [item], region, {"business"})
+                        ingest_candidate(conn, [item], region, {theme})
+                    accepted += 1
                 except (ValueError, psycopg.Error) as exc:
                     print("Regional lead skipped:", type(exc).__name__, flush=True)
+
+        print(f"Regional search {region}: {accepted} accepted leads; {len(audit['passes'])} passes", flush=True)
 
 if __name__ == "__main__":
     with psycopg.connect(os.environ["DATABASE_URL"], sslmode="require", connect_timeout=15) as conn:
