@@ -22,12 +22,12 @@ export function FreshHomepageItem({ story, initialNow, children }: { story: Stor
 }
 
 export default function FreshIntelligence({ stories, initialNow }: { stories: Story[]; initialNow: number }) {
-  const selected = stories.filter(s=>s.ready).slice(0,7);
+  const selected = stories.filter(s=>s.ready);
   const timestamp = (iso: string) => new Intl.DateTimeFormat('en-GB', {
     timeZone: 'Asia/Dubai', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false,
   }).format(new Date(iso));
   return <>
-    <p className="section-deck">Latest approved regional reports, supplemented by the daily edition. Older reports remain visible until replaced; original publication times are shown.</p>
+    <p className="section-deck">Latest approved Signals by regional priority: UAE, India, North America, then Europe and the World. Older reports remain visible until replaced; original publication times are shown.</p>
     {selected.length ? selected.map((story, i) => <article className="story" key={story.id}>
       <span className="num">{String(i + 1).padStart(2, '0')}</span><div>
         <p className="edition-line"><time dateTime={story.createdAt}>{timestamp(story.createdAt)} Dubai</time></p>
