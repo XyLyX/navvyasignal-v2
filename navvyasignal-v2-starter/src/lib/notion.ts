@@ -143,9 +143,14 @@ export async function getLongReadBlocks(pageId: string, depsIn: NotionDeps = {})
  if (typeof creds === 'string' || !/^[0-9a-f-]{36}$/i.test(pageId)) return [];
  const token = creds.token;
  const blocks: ArticleBlock[] = [];
+ const visited = new Set<string>();
+ async function walk(parent: string, depth: number): Promise<void> {
+ if (depth > 12 || visited.has(parent)) throw new Error('Invalid editorial block nesting');
+ visited.add(parent);
  let cursor: string | undefined;
+ const cursors = new Set<string>();
  do {
-  const url = new URL(`https://api.notion.com/v1/blocks/${pageId}/children`);
+  const url = new URL(`https://api.notion.com/v1/blocks/${parent}/children`);
   url.searchParams.set('page_size', '100');
   if (cursor) url.searchParams.set('start_cursor', cursor);
   const response = await notionFetch(url.toString(), {
@@ -153,18 +158,22 @@ export async function getLongReadBlocks(pageId: string, depsIn: NotionDeps = {})
    next: { revalidate: 900 },
   }, deps);
   const result = await response.json() as {
-   results: { type: string; [key: string]: unknown }[];
+   results: { id: string; has_children?: boolean; type: string; [key: string]: unknown }[];
    has_more: boolean; next_cursor: string | null;
   };
   for (const block of result.results) {
    const kind = longReadBlockKinds.find(value => value === block.type);
-   if (!kind) continue;
-   const data = block[kind] as { rich_text?: { plain_text?: string }[] } | undefined;
+   const data = block[block.type] as { rich_text?: { plain_text?: string }[] } | undefined;
    const line = (data?.rich_text ?? []).map(t => t.plain_text ?? '').join('').trim();
-   if (line) blocks.push({ kind, text: line });
+   if (line && (kind || block.type === 'toggle')) blocks.push({ kind: kind || 'heading_3', text: line });
+   if (block.has_children && (kind || ['toggle','column_list','column'].includes(block.type))) await walk(block.id, depth + 1);
   }
+  if (result.has_more && (!result.next_cursor || cursors.has(result.next_cursor))) throw new Error('Invalid editorial block pagination');
   cursor = result.has_more && result.next_cursor ? result.next_cursor : undefined;
+  if (cursor) cursors.add(cursor);
  } while (cursor);
+ }
+ await walk(pageId, 0);
  return blocks;
 }
 
