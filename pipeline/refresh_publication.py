@@ -12,7 +12,7 @@ def request(url, payload=None, token=None):
     with urllib.request.urlopen(req, timeout=30) as response:
         return json.load(response)
 
-def entry(page):
+def entry(page, token=None):
     p = page["properties"]
     def text(name):
         prop = p.get(name, {})
@@ -30,6 +30,8 @@ def entry(page):
               p.get("Watchlist", {}).get("checkbox") is True, select("Watch Status"), date("Next Review"),
               page["created_time"], True,
               [t["name"] for t in p.get("Coverage Theme", {}).get("multi_select", [])]]
+    if token and select('Content Type') in {'Cross-Desk','Long Read','Briefing'}:
+        values.append(editorial_blocks(page['id'], token))
     digest = hashlib.sha256(json.dumps(values, ensure_ascii=False, separators=(",", ":")).encode()).hexdigest()
     return {"id": page["id"], "digest": digest}
 
@@ -43,7 +45,7 @@ def fetch_entries():
         if cursor: payload["start_cursor"] = cursor
         data = request("https://api.notion.com/v1/data_sources/" + source + "/query", payload, token)
         for page in data["results"]:
-            value = entry(page)
+            value = entry(page, token)
             if value: entries[value["id"]] = value
         if not data.get("has_more"):
             return sorted(entries.values(), key=lambda e: e["id"])
