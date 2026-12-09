@@ -49,6 +49,16 @@ def listed_date(url):
     path = urlsplit(url).path
     match = re.fullmatch(r"/eurostat/web/products-euro-indicators/w/\d+-(\d{8})-[a-z]+/?", path)
     if not match:
+        if urlsplit(url).hostname in {"mediaoffice.ae", "www.mediaoffice.ae"}:
+            dubai = re.fullmatch(r"/en/news/(\d{4})/([a-z]+)/([0-9]{2})-([0-9]{2})/[^/]+/?", path)
+            if dubai:
+                year, month, day, numeric_month = dubai.groups()
+                try:
+                    date = datetime.strptime(f"{year}-{numeric_month}-{day}", "%Y-%m-%d")
+                    if date.strftime("%B").lower() == month:
+                        return date.replace(tzinfo=ZoneInfo("Asia/Dubai")).isoformat()
+                except ValueError:
+                    pass
         return None
     return datetime.strptime(match.group(1), "%d%m%Y").replace(
         tzinfo=ZoneInfo("Europe/Luxembourg")).isoformat()
