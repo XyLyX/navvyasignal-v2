@@ -109,6 +109,7 @@ jobs:
       cancel-in-progress: false
     env:
       V3_DELIVERY_DATABASE_URL: ${{ secrets.V3_VERIFIER_DATABASE_URL }}
+      V3_RUNTIME_WRITE: '1'
       V3_AUTO_APPROVAL: ${{ vars.V3_AUTO_APPROVAL || '1' }}
     steps:
       - uses: actions/checkout@v4
