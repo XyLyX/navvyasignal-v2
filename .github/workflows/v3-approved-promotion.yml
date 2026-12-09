@@ -208,3 +208,5 @@ jobs:
       - name: Reconcile canonical article, sitemap and RSS delivery
         working-directory: editorial
         run: python -m v3_core.delivery reconcile /tmp/v3-snapshot.json
+
+# Revalidate source recovery and official announcement policy v3.
