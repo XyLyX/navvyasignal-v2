@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 export const metadata: Metadata = { alternates: { canonical: '/', types: { 'application/rss+xml': '/rss.xml' } } };
 import Link from 'next/link';
-import { desks } from '@/lib/desks';
+import { desks, matchesDeskCategory } from '@/lib/desks';
 import { getStories, getEditorialAssessments } from '@/lib/notion';
 import { publishedStories, latestOfType, newestPublishedFirst } from '@/lib/v2Editorial';
 import {selectHomepageEdition,dubaiPublicationDate} from '@/lib/homepageSelection';
@@ -18,7 +18,9 @@ export default async function Home() {
   const whatsappChannel = 'https://whatsapp.com/channel/0029VbDPeHH47Xe2oj9oSL3C';
   const channelUrl = whatsappChannel && /^https:\/\/whatsapp\.com\/channel\/[a-zA-Z0-9]+\/?$/.test(whatsappChannel) ? whatsappChannel : null;
   const published = publishedStories(stories);
-  const fresh = selectHomepageEdition(published,dubaiPublicationDate()).stories.sort(newestPublishedFirst);
+  const edition = selectHomepageEdition(published,dubaiPublicationDate()).stories;
+  const regional = desks.flatMap(d => published.filter(s => s.contentType === 'Signal' && matchesDeskCategory(d.slug,s.category)).sort(newestPublishedFirst).slice(0,1));
+  const fresh = [...new Map([...regional,...edition].map(s=>[s.id,s])).values()].slice(0,7).sort(newestPublishedFirst);
   const latestCrossDesk = latestOfType(published, 'Cross-Desk');
   const latestBriefing = latestOfType(published, 'Briefing');
   const latestLongRead = latestOfType(published, 'Long Read');
