@@ -68,6 +68,11 @@ def stage(target):
         conn.execute("""select sum(editorial_v3.enqueue_approved(a.revision_id))
           from editorial_v3.approvals a where not exists(
             select 1 from editorial_v3.publication_queue q where q.revision_id=a.revision_id)""").fetchone()
+        if os.environ.get("V3_RUNTIME_WRITE") == "1":
+            conn.execute("""insert into public.navvyasignal_runtime_snapshot(id,payload,digest)
+              values (1,%s,%s) on conflict(id) do update
+              set payload=excluded.payload,digest=excluded.digest,updated_at=now()
+              where navvyasignal_runtime_snapshot.digest is distinct from excluded.digest""", (payload,digest))
         # A runner lost on its final attempt must not leave an immortal lease.
         conn.execute("""update editorial_v3.publication_queue
           set status='failed',lease_owner=null,lease_until=null
