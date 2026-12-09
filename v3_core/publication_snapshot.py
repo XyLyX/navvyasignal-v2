@@ -16,7 +16,7 @@ def build_snapshot(rows):
             raise ValueError("Missing claims")
         entries.append({"id":str(story_id),"revision_id":str(rid),"headline":headline,"region":region,"themes":list(themes),"claims":draft["claims"],"content_hash":content_hash,"approved_at":approved_at.isoformat(),"slug":"signal-"+str(story_id)})
         format_name = draft.get("format", "signal")
-        if format_name not in ("signal", "insight", "long_read"):
+        if format_name not in ("signal", "insight", "long_read", "briefing"):
             raise ValueError("Unsupported editorial format")
         if format_name != "signal":
             entries[-1]["format"] = format_name
