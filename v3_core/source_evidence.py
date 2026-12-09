@@ -36,7 +36,9 @@ FEEDS = (
     ("BBC Middle East", "https://feeds.bbci.co.uk/news/world/middle_east/rss.xml", "uae_middle_east", "business",
      frozenset({"feeds.bbci.co.uk", "www.bbc.com", "www.bbc.co.uk", "bbc.com", "bbc.co.uk"}), None),
 )
-HOSTS = frozenset(host for feed in FEEDS for host in feed[4])
+from .legacy_discovery import SOURCES
+SEARCH_HOSTS = frozenset(host for domains in SOURCES.values() for domain in domains for host in (domain, "www." + domain))
+HOSTS = frozenset(host for feed in FEEDS for host in feed[4]) | SEARCH_HOSTS
 MAX_BYTES = 3_000_000
 
 
@@ -132,7 +134,9 @@ def pdf_text(raw):
 
 def fetch_evidence(url):
     url = checked_url(url, HOSTS)
-    publisher_hosts = next(feed[4] for feed in FEEDS if urlsplit(url).hostname in feed[4])
+    host = urlsplit(url).hostname
+    domain = host.removeprefix("www.")
+    publisher_hosts = next((feed[4] for feed in FEEDS if host in feed[4]), frozenset({domain, "www." + domain}))
     raw, kind, charset = fetch_public_source(url, publisher_hosts, MAX_BYTES)
     if raw.startswith(b"%PDF-"):
         text = pdf_text(raw)
