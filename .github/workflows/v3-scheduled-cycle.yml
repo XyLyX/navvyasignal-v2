@@ -1,8 +1,6 @@
 name: V3 scheduled private editorial cycle
 on:
   workflow_dispatch:
-  push:
-    paths: ['.github/workflows/v3-scheduled-cycle.yml']
 permissions:
   contents: read
 concurrency:
