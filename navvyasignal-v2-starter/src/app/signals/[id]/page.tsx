@@ -29,8 +29,8 @@ export default async function LegacySignal({ params }: { params: Promise<{ id: s
   const desk = desks.find(d => matchesDeskCategory(d.slug, story.category));
   const related = visible.filter(item => item.id !== story.id && item.category === story.category).slice(0, 3);
   const sources = story.body.trim().replace(/^Sources:\s*/i, '');
-  // Short Signals use the reviewed brief. Only Long Reads expose Notion body blocks.
-  const fullEditorial = story.longReadBlocks ?? (story.contentType === 'Long Read' ? await getLongReadBlocks(story.id) : []);
+  // Approved long-form editorial formats expose their complete Notion body.
+  const fullEditorial = story.longReadBlocks ?? (['Long Read', 'Cross-Desk', 'Briefing'].includes(story.contentType || '') ? await getLongReadBlocks(story.id) : []);
   const article = articleBody(story.brief, fullEditorial);
   const recordedDate = new Intl.DateTimeFormat('en-GB', {
     day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC',
