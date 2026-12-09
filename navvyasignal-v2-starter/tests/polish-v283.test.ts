@@ -15,8 +15,8 @@ const page = read('src/app/page.tsx');
 const panelsSrc = read('src/components/NetworkPanels.tsx');
 
 test('four regional desks with working card routes',()=>{
- assert.deepEqual(desks.map(d=>d.name),['North America','Europe','India & Subcontinent','UAE & Middle East']);
- assert.deepEqual(desks.map(d=>d.slug),['north-america','europe','india-subcontinent','uae-middle-east']);
+ assert.deepEqual(desks.map(d=>d.name),['UAE & Middle East','India & Subcontinent','North America','Europe & the World']);
+ assert.deepEqual(desks.map(d=>d.slug),['uae-middle-east','india-subcontinent','north-america','europe']);
  assert.match(page,/Four regional intelligence desks/);
  assert.match(css,/regional desks: four cards/);
 });
