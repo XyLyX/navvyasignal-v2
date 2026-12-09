@@ -1,7 +1,5 @@
 name: V3 scheduled private editorial cycle
 on:
-  schedule:
-    - cron: '17,47 * * * *'
   workflow_dispatch:
   push:
     paths: ['.github/workflows/v3-scheduled-cycle.yml']
