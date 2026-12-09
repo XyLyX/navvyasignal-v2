@@ -1,3 +1,4 @@
+export const revalidate = 900;
 import type { Metadata } from 'next';
 import { getStories, type Story } from '@/lib/notion';
 import WatchCard, { type WatchEntry } from '@/components/WatchCard';
