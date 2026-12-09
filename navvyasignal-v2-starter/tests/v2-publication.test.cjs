@@ -160,9 +160,9 @@ test('pages use publication for desks/signals/routes and the rolling edition onl
   assert.match(read('src/app/desks/[slug]/page.tsx'), /publishedStories\(await getStories\(\)\)/);
   assert.match(read('src/app/signals/page.tsx'), /publishedStories\(await getStories\(\)\)/);
   const detail = read('src/app/signals/[id]/page.tsx');
-  assert.match(detail, /generateStaticParams[\s\S]*v2ArticleRoutes\(stories\)/);
+  assert.match(detail, /generateStaticParams\(\) \{ return \[\]; \}/);
   assert.match(detail, /const visible = v2ArticleRoutes\(stories\)/);
-  assert.match(detail, /dynamicParams = false/);
+  assert.match(detail, /dynamicParams = true/);
 });
 
  test('all three extended formats are independent of the daily freshness cap', () => {
