@@ -1,3 +1,4 @@
+export const revalidate = 900;
 import type { Metadata } from 'next';
 import { getStories } from '@/lib/notion';
 import ArchiveExplorer from '@/components/ArchiveExplorer';
