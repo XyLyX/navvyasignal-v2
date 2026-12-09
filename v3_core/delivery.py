@@ -24,7 +24,7 @@ select r.id,v.id,r.content_hash,'v3-routine-statistics'
 from editorial_v3.assessments v
 join editorial_v3.revisions r on r.id=v.revision_id
 join editorial_v3.stories s on s.id=r.story_id
-where v.decision='auto_eligible' and v.policy_version in ('routine-statistics-v1','routine-statistics-v2')
+where v.decision='auto_eligible' and v.policy_version in ('routine-statistics-v1','routine-statistics-v2','routine-statistics-v3')
   and v.evidence->>'all_supported'='true' and v.evidence->>'headline_verdict'='supported'
   and not exists(select 1 from editorial_v3.approvals a where a.revision_id=r.id)
   and not exists(select 1 from editorial_v3.assessments n where n.revision_id=r.id and n.id<>v.id and (n.created_at,n.id)>=(v.created_at,v.id))
