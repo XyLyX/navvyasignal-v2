@@ -20,7 +20,6 @@ def main():
                          or not exists (select 1 from editorial_v3.sources u where u.story_id=s.id
                              and (starts_with(u.canonical_url,'https://ec.europa.eu/eurostat/web/products-euro-indicators/w/') or starts_with(u.canonical_url,'https://www.bea.gov/news/') or starts_with(u.canonical_url,'https://www.bls.gov/news.release/'))
                              and u.source_published_at between now()-interval '4 days' and now())))
-                and not exists(select 1 from editorial_v3.approvals p where p.revision_id=r.id)
                 and not exists(select 1 from editorial_v3.exclusions e where e.event_fingerprint=s.event_fingerprint)
                 and not exists(select 1 from editorial_v3.revisions n where n.story_id=s.id and n.version>r.version)
                 and (%s::text is null or s.region=%s) and s.format=%s
