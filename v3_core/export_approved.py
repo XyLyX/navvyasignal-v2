@@ -12,7 +12,7 @@ join editorial_v3.stories s on s.id=r.story_id
 join editorial_v3.assessments v on v.id=a.assessment_id and v.revision_id=r.id
 where a.content_hash=r.content_hash
 and v.evidence->>'all_supported'='true'
-and (v.decision='manual_review' or (v.decision='auto_eligible' and a.approved_by='v3-routine-statistics' and v.policy_version='routine-statistics-v1'))
+and (v.decision='manual_review' or (v.decision='auto_eligible' and a.approved_by='v3-routine-statistics' and v.policy_version in ('routine-statistics-v1','routine-statistics-v2')))
 and not editorial_v3.is_held(s.headline,r.body)
 and not exists(select 1 from editorial_v3.exclusions x where x.event_fingerprint=s.event_fingerprint)
 and not exists(select 1 from editorial_v3.revisions n where n.story_id=s.id and n.version>r.version)
