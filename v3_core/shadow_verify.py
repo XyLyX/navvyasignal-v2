@@ -6,7 +6,7 @@ from .verify_contract import assess
 from .eligibility import assess_candidate
 from .automation_policy import RULE_VERSION, eligible_for_automation
 
-def main():
+def verify_one():
     with psycopg.connect(os.environ["DATABASE_URL"],sslmode="require",connect_timeout=15) as conn:
         with conn.transaction():
             conn.execute("set local role navvyasignal_v3_verifier")
@@ -96,6 +96,12 @@ def main():
             conn.execute("set local role navvyasignal_v3_verifier")
             conn.execute("insert into editorial_v3.assessments(revision_id,decision,evidence,policy_version,actor) values (%s,%s,%s::jsonb,%s,current_user)",(rid,verdict["decision"],json.dumps(verdict),RULE_VERSION))
         print("Private verification stored:",verdict["decision"])
+        return True
+
+def main():
+    for _ in range(max(1,min(5,int(os.getenv("V3_VERIFY_BATCH","3"))))):
+        if not verify_one():
+            break
 
 if __name__=="__main__":
     try:
