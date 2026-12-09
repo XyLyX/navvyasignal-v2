@@ -1,0 +1,41 @@
+"""Private legacy search bridge. Search results are leads, never approvals."""
+import os
+from datetime import datetime, timezone
+from urllib.parse import urlsplit
+import psycopg
+from .legacy_discovery import discover, SOURCES
+from .scout import SourceItem
+from .storage import ingest_candidate
+from .source_evidence import checked_url, HOSTS
+
+class SearchEditor:
+    GROUPS = {key: (key.replace("_", " "),) for key in SOURCES}
+    def __init__(self):
+        import anthropic
+        self.client = anthropic.Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"])
+    def log(self, message):
+        print(message, flush=True)
+
+def recover(conn):
+    editor = SearchEditor()
+    for region, domains in SOURCES.items():
+        audit = discover(editor, region)
+        observed = {url for p in audit["passes"] for url in p.get("result_urls", [])}
+        for candidate in audit["candidates"]:
+            for source in candidate["sources"]:
+                url = source["url"]
+                if url not in observed or (urlsplit(url).hostname or "").removeprefix("www.") not in domains:
+                    continue
+                try:
+                    checked_url(url, HOSTS)
+                    item = SourceItem(url, source["publisher"], candidate["title"], url,
+                                      datetime.now(timezone.utc).isoformat(), source["published_at"])
+                    with conn.transaction():
+                        conn.execute("set local role navvyasignal_v3_ingest")
+                        ingest_candidate(conn, [item], region, {"business"})
+                except (ValueError, psycopg.Error) as exc:
+                    print("Regional lead skipped:", type(exc).__name__, flush=True)
+
+if __name__ == "__main__":
+    with psycopg.connect(os.environ["DATABASE_URL"], sslmode="require", connect_timeout=15) as conn:
+        recover(conn)
