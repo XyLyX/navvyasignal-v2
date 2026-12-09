@@ -21,7 +21,7 @@ join editorial_v3.sources u on u.story_id=s.id
 where s.format='signal' and s.themes && array['markets_capital','business']
   and coalesce(u.source_published_at,u.discovered_at) between now()-interval '10 days' and now()
   and a.decision in ('auto_eligible','manual_review')
-  and a.policy_version in ('routine-statistics-v1','shadow-v1')
+  and a.policy_version in ('routine-statistics-v1','routine-statistics-v2','shadow-v1')
   and a.evidence->>'all_supported'='true'
   and not editorial_v3.is_held(s.headline,r.body)
   and not exists(select 1 from editorial_v3.exclusions x where x.event_fingerprint=s.event_fingerprint)
