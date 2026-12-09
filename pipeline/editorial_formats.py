@@ -107,7 +107,7 @@ paragraphs (exactly {count} plain-prose paragraphs, each at most 750 characters)
 source_ids (1 to 8 distinct IDs copied exactly from supplied source records).
 Do not output Markdown, headings or invented citations. The final paragraph states supported implications and limitations."""
     from anthropic import APIConnectionError, APITimeoutError, InternalServerError, RateLimitError
-    model = os.environ.get('V2_EDITORIAL_MODEL', 'claude-sonnet-4-5')
+    model = os.environ.get('V2_EDITORIAL_MODEL', 'claude-sonnet-4-6')
     for attempt in range(3):
         try:
             with editor.client.messages.stream(model=model, max_tokens=8000,
