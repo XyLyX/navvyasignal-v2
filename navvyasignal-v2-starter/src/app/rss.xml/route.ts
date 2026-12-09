@@ -1,6 +1,6 @@
 import { getStories } from '@/lib/notion';
 import { publishedStories } from '@/lib/v2Editorial';
-export const dynamic = 'force-static';
+export const revalidate = 900;
 const esc = (s: string) => s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 export async function GET() {
  const stories = publishedStories(await getStories()).filter(s=>s.id !== 'ci-static-fixture').slice(0,100);
