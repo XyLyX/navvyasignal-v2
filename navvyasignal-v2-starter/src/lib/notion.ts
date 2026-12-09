@@ -236,7 +236,6 @@ export async function getApprovedInsights(depsIn: NotionDeps = {}): Promise<Stor
   for (const page of data.results) {
    const p=page.properties, title=text(p.Title), slug=text(p.Slug);
    const guard=[title,slug,text(p.Series),text(p['Editorial Notes'])].join(' ');
-   if (deps.env.NETLIFY === 'true' && page.id.replace(/-/g, '') !== '42d11486b1458199b312d73778478764') continue;
       if (!title || !slug || p['Ready to Post']?.checkbox!==true || select(p.Status)!=='Approved' || /NS[- ]REI[- ]001|strategic[- ]outlook|\bHOLD\b|^\[TEST|^\[DUPLICATE/i.test(guard)) continue;
    const blocks=await getLongReadBlocks(page.id,deps);
    if (!blocks.length) throw new Error('Approved insight has no publishable body: '+page.id);
