@@ -1,4 +1,4 @@
-import { readV3Snapshot } from './v3Snapshot.ts';
+import { readV3Snapshot, readRuntimeV3Snapshot } from './v3Snapshot.ts';
 // Independent, read-only V2 adapter. Never writes to Notion or touches Framer sync flags.
 const longReadBlockKinds = [
  'paragraph', 'heading_1', 'heading_2', 'heading_3',
@@ -127,7 +127,7 @@ export async function getStories(depsIn: NotionDeps = {}):Promise<Story[]> {
   if (byId.has(story.id)) throw new Error('Insights/legacy story collision');
   byId.set(story.id,story);
  }
- for (const story of readV3Snapshot(deps.env)) {
+ for (const story of await readRuntimeV3Snapshot(deps.env)) {
   if (byId.has(story.id)) throw new Error('V3/legacy story collision');
   byId.set(story.id,story);
  }
