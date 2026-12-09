@@ -27,7 +27,7 @@ export default function FreshIntelligence({ stories, initialNow }: { stories: St
     timeZone: 'Asia/Dubai', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false,
   }).format(new Date(iso));
   return <>
-    <p className="section-deck">The daily regional edition, released at 09:00 Dubai. Up to seven selected reports; the edition remains available until the next release.</p>
+    <p className="section-deck">Latest approved regional reports, supplemented by the daily edition. Older reports remain visible until replaced; original publication times are shown.</p>
     {selected.length ? selected.map((story, i) => <article className="story" key={story.id}>
       <span className="num">{String(i + 1).padStart(2, '0')}</span><div>
         <p className="edition-line"><time dateTime={story.createdAt}>{timestamp(story.createdAt)} Dubai</time></p>
