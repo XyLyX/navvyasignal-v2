@@ -11,6 +11,7 @@ from .source_evidence import checked_url, HOSTS
 
 class SearchEditor:
     GROUPS = {key: (key.replace("_", " "),) for key in SOURCES}
+    GROUPS["europe"] = ("Europe and the World",)
     def __init__(self):
         import anthropic
         self.client = anthropic.Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"])
@@ -19,7 +20,7 @@ class SearchEditor:
 
 def recover(conn):
     editor = SearchEditor()
-    for region in ("india_subcontinent", "uae_middle_east", "north_america", "europe"):
+    for region in ("uae_middle_east", "india_subcontinent", "north_america", "europe"):
         domains = SOURCES[region]
         audit = discover(editor, region)
         observed = {url for p in audit["passes"] for url in p.get("result_urls", [])}
