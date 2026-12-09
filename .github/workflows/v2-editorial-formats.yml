@@ -1,7 +1,5 @@
 name: Editorial formats — daily assessment and completed-week synthesis
 on:
-  schedule:
-    - cron: '0 4 * * *' # 08:00 Dubai, before the single 09:00 release
   workflow_dispatch:
     inputs:
       edition_date:
