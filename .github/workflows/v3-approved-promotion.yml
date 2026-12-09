@@ -51,8 +51,10 @@ jobs:
       - name: Draft Signals for each desk
         run: |
           failed=0
-          for desk in north_america europe india_subcontinent uae_middle_east; do
-            V3_DESK=$desk python -m v3_core.shadow_draft || failed=1
+          for desk in uae_middle_east india_subcontinent north_america europe; do
+            batch=3
+            case "$desk" in uae_middle_east|india_subcontinent) batch=5;; esac
+            V3_DRAFT_BATCH=$batch V3_DESK=$desk python -m v3_core.shadow_draft || failed=1
           done
           exit "$failed"
         env:
@@ -63,8 +65,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           failed=0
-          for desk in north_america europe india_subcontinent uae_middle_east; do
-            V3_DESK=$desk python -m v3_core.shadow_verify || failed=1
+          for desk in uae_middle_east india_subcontinent north_america europe; do
+            batch=3
+            case "$desk" in uae_middle_east|india_subcontinent) batch=5;; esac
+            V3_VERIFY_BATCH=$batch V3_DESK=$desk python -m v3_core.shadow_verify || failed=1
           done
           exit "$failed"
         env:
