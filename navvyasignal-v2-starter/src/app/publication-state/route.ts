@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { getStories, getLongReadBlocks } from '@/lib/notion';
-export const dynamic = 'force-static';
+export const revalidate = 900;
 export async function GET() {
  const stories = await getStories();
  const entries = (await Promise.all(stories.map(async s => {
