@@ -38,7 +38,7 @@ jobs:
         env:
           DATABASE_URL: ${{ secrets.V3_EDITORIAL_DATABASE_URL }}
       - name: Recover live regional search leads
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && vars.V3_PAID_SEARCH_ENABLED == 'true' }}
         continue-on-error: true
         timeout-minutes: 30
         run: python -m v3_core.regional_search
@@ -49,8 +49,8 @@ jobs:
         run: |
           failed=0
           for desk in uae_middle_east india_subcontinent north_america europe; do
-            batch=3
-            case "$desk" in uae_middle_east|india_subcontinent) batch=5;; esac
+            batch=1
+            case "$desk" in uae_middle_east|india_subcontinent) batch=2;; esac
             V3_DRAFT_BATCH=$batch V3_DESK=$desk python -m v3_core.shadow_draft || failed=1
           done
           exit "$failed"
@@ -63,8 +63,8 @@ jobs:
         run: |
           failed=0
           for desk in uae_middle_east india_subcontinent north_america europe; do
-            batch=3
-            case "$desk" in uae_middle_east|india_subcontinent) batch=5;; esac
+            batch=1
+            case "$desk" in uae_middle_east|india_subcontinent) batch=2;; esac
             V3_VERIFY_BATCH=$batch V3_DESK=$desk python -m v3_core.shadow_verify || failed=1
           done
           exit "$failed"
