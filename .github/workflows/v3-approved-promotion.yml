@@ -23,7 +23,7 @@ jobs:
   editorial:
     if: github.repository == 'XyLyX/navvyasignal-v2'
     runs-on: ubuntu-latest
-    timeout-minutes: 18
+    timeout-minutes: 28
     steps:
       - uses: actions/checkout@v4
         with:
@@ -32,7 +32,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - run: pip install 'psycopg[binary]==3.2.10'
+      - run: pip install 'psycopg[binary]==3.2.10' anthropic requests
       - run: command -v pdftotext || (sudo apt-get update && sudo apt-get install -y poppler-utils)
       - run: python -m unittest discover -s tests -p 'test_v3*.py'
       - id: discover
@@ -40,6 +40,14 @@ jobs:
         run: python -m v3_core.discovery
         env:
           DATABASE_URL: ${{ secrets.V3_EDITORIAL_DATABASE_URL }}
+      - name: Recover live regional search leads
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 12
+        run: python -m v3_core.regional_search
+        env:
+          DATABASE_URL: ${{ secrets.V3_EDITORIAL_DATABASE_URL }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
       - name: Draft Signals for each desk
         run: |
           failed=0
