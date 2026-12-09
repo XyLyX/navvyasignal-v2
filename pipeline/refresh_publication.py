@@ -53,6 +53,33 @@ def fetch_entries():
     raise ValueError("Notion pagination exceeded safety ceiling")
 
 
+def editorial_blocks(page_id, token):
+    kinds = {"paragraph","heading_1","heading_2","heading_3","bulleted_list_item","numbered_list_item","quote","callout"}
+    blocks, visited = [], set()
+    def walk(parent, depth=0):
+        if depth > 12 or parent in visited:
+            raise ValueError("Invalid editorial block nesting")
+        visited.add(parent)
+        cursor, seen = None, set()
+        for _ in range(500):
+            url = "https://api.notion.com/v1/blocks/"+parent+"/children?page_size=100"
+            if cursor: url += "&start_cursor="+cursor
+            batch = request(url, token=token)
+            for block in batch["results"]:
+                kind = block["type"]
+                line = "".join(t.get("plain_text","") for t in block.get(kind,{}).get("rich_text",[])).strip()
+                if line and (kind in kinds or kind == "toggle"):
+                    blocks.append([kind if kind in kinds else "heading_3", line])
+                if block.get("has_children") and (kind in kinds or kind in {"toggle","column_list","column"}):
+                    walk(block["id"], depth+1)
+            if not batch.get("has_more"): return
+            cursor = batch.get("next_cursor")
+            if not cursor or cursor in seen: raise ValueError("Invalid editorial block pagination")
+            seen.add(cursor)
+        raise ValueError("Editorial block pagination exceeded safety ceiling")
+    walk(page_id)
+    return blocks
+
 def fetch_insights(token):
     source = os.environ.get("NOTION_INSIGHTS_DATA_SOURCE_ID", "").strip()
     if not source:
@@ -73,21 +100,7 @@ def fetch_insights(token):
             title,slug=txt(p,"Title"),txt(p,"Slug")
             guard=" ".join([title,slug,txt(p,"Series"),txt(p,"Editorial Notes")])
             if not title or not slug or not p.get("Ready to Post",{}).get("checkbox") or sel(p,"Status")!="Approved" or re.search(r"NS[- ]REI[- ]001|strategic[- ]outlook|\bHOLD\b|^\[TEST|^\[DUPLICATE",guard,re.I): continue
-            blocks, bc, bs = [], None, set()
-            for _ in range(500):
-                url="https://api.notion.com/v1/blocks/"+page["id"]+"/children?page_size=100"
-                if bc: url+="&start_cursor="+bc
-                batch=request(url,token=token)
-                for block in batch["results"]:
-                    kind=block["type"]
-                    if kind not in kinds: continue
-                    line="".join(t.get("plain_text","") for t in block.get(kind,{}).get("rich_text",[])).strip()
-                    if line: blocks.append([kind,line])
-                if not batch.get("has_more"): break
-                bc=batch.get("next_cursor")
-                if not bc or bc in bs: raise ValueError("Invalid Insights block pagination")
-                bs.add(bc)
-            else: raise ValueError("Insights block pagination exceeded safety ceiling")
+            blocks = editorial_blocks(page["id"], token)
             if not blocks: raise ValueError("Approved insight has no publishable body")
             values=[title,txt(p,"Subtitle / BLUF") or txt(p,"Meta Description"),txt(p,"Sources"),sel(p,"Category"),"Cross-Desk",False,None,None,False,"",None,page["created_time"],True,[],blocks]
             entries[page["id"]]={"id":page["id"],"digest":hashlib.sha256(json.dumps(values,ensure_ascii=False,separators=(",",":")).encode()).hexdigest()}
