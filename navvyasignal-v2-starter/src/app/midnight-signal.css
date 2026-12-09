@@ -164,3 +164,21 @@ html { scroll-padding-top: 100px; }
 
 /* Burnt orange keeps the Navyaa heading readable on its light panel. */
 .midnight-home .navyaa-lens .nl-head h2 { color: #a83b19; }
+
+/* Shared long-form editorial archives */
+.editorial-archive { max-width: 1050px; padding-block: clamp(24px,4vw,48px); }
+.editorial-archive .archive-heading { padding: 0 0 22px; border-bottom: 2px solid var(--gold); }
+.editorial-archive .archive-heading h1 { font-size: clamp(36px,5vw,58px); letter-spacing: -.035em; line-height: 1.08; margin: 8px 0; }
+.editorial-archive .archive-heading > p:last-child { font-size: 16px; line-height: 1.55; margin: 8px 0 0; }
+.editorial-archive .archive-list { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 0 32px; }
+.editorial-archive .archive-entry { min-width: 0; padding: 24px 0; border-bottom: 1px solid #b8c9d3; }
+.editorial-archive .archive-lead { grid-column: 1/-1; padding: 30px 0; }
+.editorial-archive .archive-meta { display:flex; flex-wrap:wrap; gap: 6px 16px; align-items:center; font-size: 11px; font-weight: 600; letter-spacing: .07em; text-transform:uppercase; color:var(--deep); }
+.editorial-archive .archive-meta time { color:inherit; opacity:.8; }
+.editorial-archive .archive-entry h2 { font-size:clamp(21px,2.5vw,27px); line-height:1.23; letter-spacing:-.018em; margin:12px 0; font-weight:650; }
+.editorial-archive .archive-lead h2 { font-size:clamp(28px,4vw,40px); max-width: 850px; }
+.editorial-archive .archive-entry h2 a { color:inherit; text-decoration:none; }
+.editorial-archive .archive-entry h2 a:hover { color:var(--deep); text-decoration:underline; text-underline-offset:4px; }
+.editorial-archive .archive-deck { line-height:1.65; font-size:15px; max-width: 760px; margin:0 0 16px; overflow-wrap:anywhere; }
+.editorial-archive .archive-read { font-size:13px; font-weight:650; color:var(--deep); text-underline-offset:3px; }
+@media(max-width:680px){ .editorial-archive .archive-list { grid-template-columns:1fr; } .editorial-archive .archive-entry { padding:20px 0; } }
