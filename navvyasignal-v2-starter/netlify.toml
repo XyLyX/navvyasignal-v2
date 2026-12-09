@@ -1,6 +1,6 @@
 [build]
 command = "npm run build"
-publish = "out"
+publish = ".next"
 
 # Reject automatic Git-triggered builds. Netlify intentionally bypasses this
 # ignore command for build-hook requests, preserving the fenced GitHub
