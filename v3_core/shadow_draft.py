@@ -45,7 +45,7 @@ def request_draft(system, context, evidence, *, max_tokens=4096):
 
 
 
-def main():
+def draft_one():
     with psycopg.connect(os.environ["DATABASE_URL"],sslmode="require",connect_timeout=15) as conn:
         with conn.transaction():
             conn.execute("set local role navvyasignal_v3_ingest")
@@ -83,6 +83,12 @@ def main():
             if stored!=sid or candidate.status!="manual_review":
                 raise ValueError("Unexpected draft routing")
         print("Private draft stored; manual review required")
+        return True
+
+def main():
+    for _ in range(max(1,min(5,int(os.getenv("V3_DRAFT_BATCH","3"))))):
+        if not draft_one():
+            break
 
 if __name__=="__main__":
     try:
