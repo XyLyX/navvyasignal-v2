@@ -1,3 +1,4 @@
+export const revalidate = 900;
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { desks, matchesDeskCategory } from '@/lib/desks';
