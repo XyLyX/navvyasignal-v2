@@ -1,7 +1,7 @@
 import { getStories } from '@/lib/notion';
 import { v2ArticleRoutes } from '@/lib/v2Editorial';
 import { desks } from '@/lib/desks';
-export const dynamic = 'force-static';
+export const revalidate = 900;
 const escapeXml = (s: string) => s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;');
 export async function GET() {
   const stories = v2ArticleRoutes(await getStories()).filter(s => s.ready && s.id !== 'ci-static-fixture');
